@@ -1,0 +1,2656 @@
+import React, { useState, useEffect, useMemo, useRef } from "react";
+import {
+  Terminal,
+  Code2,
+  Shuffle,
+  Brain,
+  Trophy,
+  CheckCircle2,
+  XCircle,
+  ChevronRight,
+  ChevronLeft,
+  RefreshCw,
+  Timer,
+  Target,
+  BookOpen,
+  Zap,
+  FileCode,
+  Wrench,
+  Home,
+  Menu,
+  X,
+  Award,
+  TrendingUp,
+  PlayCircle,
+  Lightbulb,
+  Eye,
+  EyeOff,
+} from "lucide-react";
+
+// ============================================================
+// DATA: CONCEPTS
+// ============================================================
+const JS_CONCEPTS = [
+  { id: "vars", name: "var / let / const & Hoisting", icon: "📦", desc: "Declarations, TDZ, hoisting quirks" },
+  { id: "closures", name: "Closures", icon: "🔒", desc: "Lexical scope, closure traps, IIFE" },
+  { id: "this", name: "The 'this' Keyword", icon: "🎯", desc: "Binding rules, arrow fns, call/apply/bind" },
+  { id: "async", name: "Event Loop & Async", icon: "🔄", desc: "Microtasks, macrotasks, Promises" },
+  { id: "promises", name: "Promises & Async/Await", icon: "⏳", desc: "Chaining, error handling, Promise methods" },
+  { id: "proto", name: "Prototypes & Inheritance", icon: "🧬", desc: "Prototype chain, __proto__, classes" },
+  { id: "coercion", name: "Type Coercion & Equality", icon: "⚖️", desc: "== vs ===, truthy/falsy, NaN" },
+  { id: "hof", name: "Higher-Order Functions", icon: "🎭", desc: "map, filter, reduce, callbacks" },
+  { id: "es6", name: "ES6+ Features", icon: "✨", desc: "Destructuring, spread, optional chaining" },
+  { id: "objects", name: "Objects & Arrays", icon: "🗂️", desc: "References, cloning, methods" },
+  { id: "advanced", name: "Advanced Patterns", icon: "🧠", desc: "Currying, memoization, debounce" },
+  { id: "quirks", name: "JavaScript Quirks", icon: "🤯", desc: "Weird parts, gotchas, edge cases" },
+];
+
+const TS_CONCEPTS = [
+  { id: "basics", name: "Types & Annotations", icon: "📝", desc: "Basic types, any/unknown/never" },
+  { id: "interfaces", name: "Interfaces vs Types", icon: "🔷", desc: "When to use which, extension" },
+  { id: "generics", name: "Generics", icon: "🧩", desc: "Type parameters, constraints" },
+  { id: "unions", name: "Union & Intersection", icon: "🔀", desc: "| and & types, discriminated unions" },
+  { id: "utility", name: "Utility Types", icon: "🛠️", desc: "Partial, Pick, Omit, Record, ReturnType" },
+  { id: "advanced-ts", name: "Advanced Types", icon: "🎓", desc: "Mapped, conditional, infer, template literal" },
+  { id: "guards", name: "Type Guards & Narrowing", icon: "🛡️", desc: "typeof, instanceof, in, predicates" },
+  { id: "keyof", name: "keyof, typeof & Indexed", icon: "🔑", desc: "Type operators, index access" },
+];
+
+// ============================================================
+// DATA: JAVASCRIPT QUESTIONS
+// ============================================================
+const JS_QUESTIONS = [
+  // --- var/let/const & Hoisting ---
+  {
+    id: "vars-1", concept: "vars", type: "output", difficulty: "easy",
+    question: "What is the output?",
+    code: `console.log(x);
+var x = 5;
+console.log(x);`,
+    options: ["5, 5", "undefined, 5", "ReferenceError", "null, 5"],
+    answer: 1,
+    explanation: "`var` declarations are hoisted and initialized with `undefined`. The first log prints `undefined`, then after assignment it prints `5`."
+  },
+  {
+    id: "vars-2", concept: "vars", type: "output", difficulty: "medium",
+    question: "What is the output?",
+    code: `console.log(x);
+let x = 10;`,
+    options: ["undefined", "10", "ReferenceError (TDZ)", "null"],
+    answer: 2,
+    explanation: "`let` and `const` are hoisted but not initialized. Accessing them before declaration throws a ReferenceError because the variable is in the Temporal Dead Zone (TDZ)."
+  },
+  {
+    id: "vars-3", concept: "vars", type: "mcq", difficulty: "easy",
+    question: "Which of these creates a block-scoped, constant binding?",
+    options: ["var x = 1", "let x = 1", "const x = 1", "x = 1"],
+    answer: 2,
+    explanation: "`const` creates a block-scoped binding that cannot be reassigned. Note: the value can still be mutated if it's an object."
+  },
+  {
+    id: "vars-4", concept: "vars", type: "output", difficulty: "medium",
+    question: "What is the output?",
+    code: `const obj = { a: 1 };
+obj.a = 2;
+obj.b = 3;
+console.log(obj);`,
+    options: ["TypeError", "{a: 1}", "{a: 2, b: 3}", "{a: 1, b: 3}"],
+    answer: 2,
+    explanation: "`const` prevents reassignment of the binding, but the object itself is mutable. You can add/modify properties freely. Use `Object.freeze()` for immutability."
+  },
+  {
+    id: "vars-5", concept: "vars", type: "output", difficulty: "hard",
+    question: "What is the output?",
+    code: `function test() {
+  console.log(a);
+  console.log(foo());
+  var a = 1;
+  function foo() { return 2; }
+}
+test();`,
+    options: ["1, 2", "undefined, 2", "ReferenceError", "undefined, TypeError"],
+    answer: 1,
+    explanation: "Function declarations are fully hoisted (both name and body). `var a` is hoisted but only the declaration — value becomes `undefined` until assignment."
+  },
+
+  // --- Closures ---
+  {
+    id: "closures-1", concept: "closures", type: "output", difficulty: "medium",
+    question: "What is the output?",
+    code: `for (var i = 0; i < 3; i++) {
+  setTimeout(() => console.log(i), 0);
+}`,
+    options: ["0 1 2", "3 3 3", "0 0 0", "undefined"],
+    answer: 1,
+    explanation: "`var` is function-scoped, so there's ONE shared `i`. By the time the callbacks execute (after the loop ends), `i` is already 3. Fix: use `let` (block-scoped, creates new binding per iteration)."
+  },
+  {
+    id: "closures-2", concept: "closures", type: "output", difficulty: "medium",
+    question: "What is the output?",
+    code: `for (let i = 0; i < 3; i++) {
+  setTimeout(() => console.log(i), 0);
+}`,
+    options: ["0 1 2", "3 3 3", "0 0 0", "Error"],
+    answer: 0,
+    explanation: "`let` is block-scoped — each iteration creates a fresh binding of `i`. Each timeout closes over its own `i`, so they print 0, 1, 2."
+  },
+  {
+    id: "closures-3", concept: "closures", type: "explanation", difficulty: "easy",
+    question: "What is a closure in JavaScript?",
+    options: [
+      "A block of code that runs automatically",
+      "A function that remembers the scope in which it was created, even when executed elsewhere",
+      "A way to prevent memory leaks",
+      "A method to close browser windows"
+    ],
+    answer: 1,
+    explanation: "A closure is formed when an inner function retains access to variables from its outer (enclosing) scope, even after the outer function has returned. This is a fundamental JS concept used for data privacy, factory functions, and callbacks."
+  },
+  {
+    id: "closures-4", concept: "closures", type: "output", difficulty: "hard",
+    question: "What is the output?",
+    code: `function counter() {
+  let count = 0;
+  return {
+    inc: () => ++count,
+    get: () => count
+  };
+}
+const c = counter();
+c.inc(); c.inc(); c.inc();
+console.log(c.get());`,
+    options: ["0", "1", "3", "undefined"],
+    answer: 2,
+    explanation: "The returned methods form closures over `count`. Each `inc()` increments the same private `count` variable. This is the classic 'private state' pattern using closures."
+  },
+  {
+    id: "closures-5", concept: "closures", type: "output", difficulty: "hard",
+    question: "What is the output?",
+    code: `function makeAdders() {
+  const adders = [];
+  for (var i = 0; i < 3; i++) {
+    adders.push(x => x + i);
+  }
+  return adders;
+}
+const [a, b, c] = makeAdders();
+console.log(a(10), b(10), c(10));`,
+    options: ["10 11 12", "13 13 13", "10 10 10", "NaN NaN NaN"],
+    answer: 1,
+    explanation: "All three functions close over the same `i` (due to `var`). After the loop, `i` is 3, so each returns `x + 3`."
+  },
+
+  // --- this ---
+  {
+    id: "this-1", concept: "this", type: "output", difficulty: "medium",
+    question: "What is the output?",
+    code: `const obj = {
+  name: 'Alice',
+  greet: function() { return this.name; },
+  greetArrow: () => this.name
+};
+console.log(obj.greet());
+console.log(obj.greetArrow());`,
+    options: ["Alice, Alice", "Alice, undefined", "undefined, Alice", "Error"],
+    answer: 1,
+    explanation: "Regular functions get `this` from how they're called (`obj.greet()` → `this` = obj). Arrow functions inherit `this` from their lexical (enclosing) scope — here, the module/global scope, where `this.name` is `undefined`."
+  },
+  {
+    id: "this-2", concept: "this", type: "output", difficulty: "medium",
+    question: "What is the output?",
+    code: `const obj = {
+  x: 10,
+  getX: function() { return this.x; }
+};
+const fn = obj.getX;
+console.log(fn());`,
+    options: ["10", "undefined", "ReferenceError", "null"],
+    answer: 1,
+    explanation: "When you detach a method (`const fn = obj.getX`), you lose the implicit `this` binding. In non-strict mode, `this` becomes the global object (no `x`). In strict mode, `this` is `undefined`, causing a TypeError."
+  },
+  {
+    id: "this-3", concept: "this", type: "mcq", difficulty: "medium",
+    question: "Which method permanently binds `this` to a function?",
+    options: ["call()", "apply()", "bind()", "this()"],
+    answer: 2,
+    explanation: "`bind()` returns a NEW function with `this` permanently bound. `call()` and `apply()` invoke immediately with a specific `this` but don't create a bound version."
+  },
+  {
+    id: "this-4", concept: "this", type: "output", difficulty: "hard",
+    question: "What is the output?",
+    code: `function greet() { return this.name; }
+const person = { name: 'Bob' };
+const bound = greet.bind(person);
+const rebound = bound.bind({ name: 'Carol' });
+console.log(rebound());`,
+    options: ["Bob", "Carol", "undefined", "Error"],
+    answer: 0,
+    explanation: "A function that has been bound once cannot be re-bound. The second `.bind()` is ignored for `this`. `rebound` still has `this` = person, so it returns 'Bob'."
+  },
+
+  // --- Event Loop & Async ---
+  {
+    id: "async-1", concept: "async", type: "output", difficulty: "medium",
+    question: "What is the output order?",
+    code: `console.log('A');
+setTimeout(() => console.log('B'), 0);
+Promise.resolve().then(() => console.log('C'));
+console.log('D');`,
+    options: ["A B C D", "A D C B", "A C D B", "A D B C"],
+    answer: 1,
+    explanation: "Synchronous code runs first (A, D). Then the microtask queue (Promises) drains before the macrotask queue (setTimeout). So: A → D → C → B."
+  },
+  {
+    id: "async-2", concept: "async", type: "mcq", difficulty: "medium",
+    question: "Which of these is a MICROTASK?",
+    options: ["setTimeout callback", "setInterval callback", "Promise.then callback", "I/O callback"],
+    answer: 2,
+    explanation: "Microtasks include Promise callbacks (.then/.catch/.finally) and queueMicrotask(). They have priority over macrotasks (setTimeout, setInterval, I/O)."
+  },
+  {
+    id: "async-3", concept: "async", type: "output", difficulty: "hard",
+    question: "What is the output?",
+    code: `async function f() {
+  console.log('1');
+  await Promise.resolve();
+  console.log('2');
+}
+f();
+console.log('3');`,
+    options: ["1 2 3", "1 3 2", "3 1 2", "1 3"],
+    answer: 1,
+    explanation: "Code before the first `await` runs synchronously (1). Then `await` suspends the function, letting synchronous code continue (3). The continuation after `await` is scheduled as a microtask (2)."
+  },
+  {
+    id: "async-4", concept: "async", type: "output", difficulty: "hard",
+    question: "What is the output order?",
+    code: `setTimeout(() => console.log(1), 0);
+Promise.resolve().then(() => {
+  console.log(2);
+  return Promise.resolve();
+}).then(() => console.log(3));
+console.log(4);`,
+    options: ["4 2 3 1", "1 2 3 4", "4 1 2 3", "2 4 1 3"],
+    answer: 0,
+    explanation: "4 logs synchronously. Microtask queue drains: 2 logs, then the extra .then is queued. 3 logs. Finally, the macrotask (setTimeout) runs: 1."
+  },
+
+  // --- Promises ---
+  {
+    id: "promises-1", concept: "promises", type: "output", difficulty: "medium",
+    question: "What is the output?",
+    code: `Promise.resolve(1)
+  .then(x => x + 1)
+  .then(x => { throw new Error('Oops'); })
+  .catch(() => 10)
+  .then(x => console.log(x));`,
+    options: ["1", "2", "10", "Error"],
+    answer: 2,
+    explanation: "Chain: 1 → 2 → throws → caught, returns 10 → final .then receives 10. `.catch` returns a new resolved promise, so the chain continues."
+  },
+  {
+    id: "promises-2", concept: "promises", type: "mcq", difficulty: "medium",
+    question: "Which Promise method waits for ALL to resolve, failing fast on any rejection?",
+    options: ["Promise.all", "Promise.allSettled", "Promise.race", "Promise.any"],
+    answer: 0,
+    explanation: "Promise.all: fails fast on first rejection. allSettled: waits for all regardless. race: first to settle (resolve OR reject). any: first to fulfill (ignores rejections unless all fail)."
+  },
+  {
+    id: "promises-3", concept: "promises", type: "output", difficulty: "hard",
+    question: "What is the output?",
+    code: `async function f() {
+  try {
+    const res = await Promise.reject('err');
+    return res;
+  } catch (e) {
+    return 'caught: ' + e;
+  }
+}
+f().then(console.log);`,
+    options: ["err", "caught: err", "Uncaught error", "undefined"],
+    answer: 1,
+    explanation: "`await` on a rejected promise throws. The try/catch catches it, and the function returns 'caught: err', which resolves the outer promise."
+  },
+  {
+    id: "promises-4", concept: "promises", type: "error", difficulty: "medium",
+    question: "What's wrong with this code?",
+    code: `async function getData() {
+  const users = await fetch('/users');
+  const posts = await fetch('/posts');
+  return [users, posts];
+}`,
+    options: [
+      "Missing error handling",
+      "Sequential await causes unnecessary delay — should run in parallel",
+      "fetch doesn't return a Promise",
+      "Cannot return an array from async function"
+    ],
+    answer: 1,
+    explanation: "These requests are independent, but `await` makes them sequential. Use `Promise.all([fetch('/users'), fetch('/posts')])` to run them in parallel, roughly halving the wait time."
+  },
+
+  // --- Prototypes ---
+  {
+    id: "proto-1", concept: "proto", type: "output", difficulty: "medium",
+    question: "What is the output?",
+    code: `function Animal(name) { this.name = name; }
+Animal.prototype.speak = function() { return this.name; };
+const dog = new Animal('Rex');
+console.log(dog.speak());
+console.log(dog.hasOwnProperty('speak'));`,
+    options: ["Rex, true", "Rex, false", "undefined, false", "Error"],
+    answer: 1,
+    explanation: "`speak` lives on the prototype, not on the instance. `dog.speak()` works via prototype chain, but `hasOwnProperty` only checks own properties, so it's `false`."
+  },
+  {
+    id: "proto-2", concept: "proto", type: "mcq", difficulty: "easy",
+    question: "What does `Object.create(null)` produce?",
+    options: [
+      "An empty object {}",
+      "An object with no prototype (no inherited methods)",
+      "null",
+      "ReferenceError"
+    ],
+    answer: 1,
+    explanation: "`Object.create(null)` creates a truly empty object with no prototype — useful for dictionaries because it has no inherited properties like `toString` or `hasOwnProperty`."
+  },
+  {
+    id: "proto-3", concept: "proto", type: "output", difficulty: "hard",
+    question: "What is the output?",
+    code: `class A { greet() { return 'A'; } }
+class B extends A { greet() { return 'B-' + super.greet(); } }
+console.log(new B().greet());`,
+    options: ["A", "B", "B-A", "Error"],
+    answer: 2,
+    explanation: "`super.greet()` calls the parent's method, returning 'A'. Concatenated with 'B-' gives 'B-A'."
+  },
+
+  // --- Type Coercion ---
+  {
+    id: "coercion-1", concept: "coercion", type: "output", difficulty: "easy",
+    question: "What is the output?",
+    code: `console.log([] + []);
+console.log([] + {});
+console.log({} + []);`,
+    options: [
+      "'', '[object Object]', 0",
+      "'', '[object Object]', '[object Object]'",
+      "0, NaN, 0",
+      "undefined everywhere"
+    ],
+    answer: 1,
+    explanation: "Arrays coerce to empty string. `[] + []` = ''. `[] + {}` = '' + '[object Object]'. `{} + []` = same (when in expression context, {} is object literal, not block)."
+  },
+  {
+    id: "coercion-2", concept: "coercion", type: "output", difficulty: "medium",
+    question: "What is the output?",
+    code: `console.log(0 == '0');
+console.log(0 == []);
+console.log('0' == []);`,
+    options: ["true, true, true", "true, true, false", "true, false, true", "false, false, false"],
+    answer: 1,
+    explanation: "`0 == '0'` → both coerced to number 0. `0 == []` → [] becomes '' then 0. `'0' == []` → [] becomes '', but '0' != ''. This is why `===` is preferred."
+  },
+  {
+    id: "coercion-3", concept: "coercion", type: "mcq", difficulty: "easy",
+    question: "Which of these is NOT a falsy value?",
+    options: ["0", "''", "[]", "null"],
+    answer: 2,
+    explanation: "Falsy values: false, 0, -0, 0n, '', null, undefined, NaN. Empty arrays and empty objects are truthy!"
+  },
+  {
+    id: "coercion-4", concept: "coercion", type: "output", difficulty: "medium",
+    question: "What is the output?",
+    code: `console.log(NaN === NaN);
+console.log(Number.isNaN(NaN));`,
+    options: ["true, true", "false, true", "true, false", "false, false"],
+    answer: 1,
+    explanation: "NaN is the only value not equal to itself. Always use `Number.isNaN()` or `Number.isNaN()` to check for NaN."
+  },
+
+  // --- Higher-Order Functions ---
+  {
+    id: "hof-1", concept: "hof", type: "output", difficulty: "easy",
+    question: "What is the output?",
+    code: `const nums = [1, 2, 3, 4];
+const result = nums
+  .filter(n => n % 2 === 0)
+  .map(n => n * n)
+  .reduce((a, b) => a + b, 0);
+console.log(result);`,
+    options: ["10", "20", "30", "4"],
+    answer: 1,
+    explanation: "filter → [2, 4]. map → [4, 16]. reduce → 4 + 16 = 20."
+  },
+  {
+    id: "hof-2", concept: "hof", type: "output", difficulty: "medium",
+    question: "What is the output?",
+    code: `const arr = ['1', '2', '3'];
+console.log(arr.map(parseInt));`,
+    options: ["[1, 2, 3]", "[1, NaN, NaN]", "['1', '2', '3']", "[1, 2, 3, 4]"],
+    answer: 1,
+    explanation: "`map` passes (value, index) to callback. parseInt receives ('1',0), ('2',1), ('3',2). parseInt('2', 1) is NaN (binary can't have 2). parseInt('3', 2) is NaN. parseInt('1', 0) treats 0 as default radix = 1."
+  },
+  {
+    id: "hof-3", concept: "hof", type: "mcq", difficulty: "easy",
+    question: "Which method MUTATES the original array?",
+    options: ["map", "filter", "sort", "slice"],
+    answer: 2,
+    explanation: "`sort()`, `reverse()`, `push()`, `pop()`, `shift()`, `unshift()`, `splice()` all mutate. `map`, `filter`, `slice`, `concat` return new arrays."
+  },
+
+  // --- ES6+ Features ---
+  {
+    id: "es6-1", concept: "es6", type: "output", difficulty: "easy",
+    question: "What is the output?",
+    code: `const [a, b, ...rest] = [1, 2, 3, 4, 5];
+console.log(a, b, rest);`,
+    options: ["1, 2, [3,4,5]", "1, 2, 3", "[1], [2], [3,4,5]", "Error"],
+    answer: 0,
+    explanation: "Array destructuring with rest operator. `a` = 1, `b` = 2, `rest` collects remaining into an array."
+  },
+  {
+    id: "es6-2", concept: "es6", type: "output", difficulty: "medium",
+    question: "What is the output?",
+    code: `const obj = { a: { b: { c: 1 } } };
+console.log(obj?.a?.b?.c);
+console.log(obj?.x?.y?.z);
+console.log(obj?.a?.b?.c ?? 'fallback');`,
+    options: [
+      "1, undefined, 1",
+      "1, null, fallback",
+      "1, undefined, fallback",
+      "Error"
+    ],
+    answer: 0,
+    explanation: "Optional chaining (?.) short-circuits on null/undefined, returning undefined. Nullish coalescing (??) only falls back on null/undefined (not 0 or ''). Since `c` is 1, no fallback needed."
+  },
+  {
+    id: "es6-3", concept: "es6", type: "output", difficulty: "medium",
+    question: "What is the output?",
+    code: `const a = 0;
+const b = a || 'default';
+const c = a ?? 'default';
+console.log(b, c);`,
+    options: [
+      "0, 0",
+      "default, default",
+      "default, 0",
+      "0, default"
+    ],
+    answer: 2,
+    explanation: "`||` falls back on any falsy value (including 0), so `b` = 'default'. `??` only falls back on null/undefined, so `c` = 0. This makes `??` safer for numeric defaults."
+  },
+
+  // --- Objects & Arrays ---
+  {
+    id: "objects-1", concept: "objects", type: "output", difficulty: "medium",
+    question: "What is the output?",
+    code: `const a = { x: 1 };
+const b = a;
+b.x = 99;
+console.log(a.x);`,
+    options: ["1", "99", "undefined", "Error"],
+    answer: 1,
+    explanation: "Objects are passed by reference. `a` and `b` point to the same object, so mutating via `b` affects `a`."
+  },
+  {
+    id: "objects-2", concept: "objects", type: "output", difficulty: "medium",
+    question: "What is the output?",
+    code: `const a = { x: { y: 1 } };
+const b = { ...a };
+b.x.y = 99;
+console.log(a.x.y);`,
+    options: ["1", "99", "undefined", "Error"],
+    answer: 1,
+    explanation: "Spread creates a SHALLOW copy. `b.x` still references the same nested object as `a.x`. For deep copy, use `structuredClone(a)` or `JSON.parse(JSON.stringify(a))`."
+  },
+  {
+    id: "objects-3", concept: "objects", type: "mcq", difficulty: "medium",
+    question: "What's the best modern way to deeply clone an object?",
+    options: [
+      "JSON.parse(JSON.stringify(obj))",
+      "Object.assign({}, obj)",
+      "structuredClone(obj)",
+      "{ ...obj }"
+    ],
+    answer: 2,
+    explanation: "`structuredClone()` (built-in, modern browsers/Node 17+) handles circular refs, Dates, Maps, Sets. JSON method loses Dates, functions, undefined, and fails on circular refs. Spread/Object.assign are shallow."
+  },
+  {
+    id: "objects-4", concept: "objects", type: "output", difficulty: "hard",
+    question: "What is the output?",
+    code: `const arr = [1, 2, 3];
+arr.length = 0;
+console.log(arr);`,
+    options: ["[1, 2, 3]", "[]", "undefined", "Error"],
+    answer: 1,
+    explanation: "Setting `length = 0` truncates the array — elements are removed. This is an older trick to empty an array in place."
+  },
+
+  // --- Advanced Patterns ---
+  {
+    id: "advanced-1", concept: "advanced", type: "explanation", difficulty: "medium",
+    question: "What is currying?",
+    options: [
+      "Making food in JavaScript",
+      "Transforming a function of N arguments into a chain of N functions taking one argument each",
+      "A way to bind `this`",
+      "A type of recursion"
+    ],
+    answer: 1,
+    explanation: "Currying: `f(a,b,c)` → `f(a)(b)(c)`. Enables partial application, function composition, and more reusable code. e.g., `add(2)(3)(4) === 9`."
+  },
+  {
+    id: "advanced-2", concept: "advanced", type: "explanation", difficulty: "medium",
+    question: "What's the difference between debounce and throttle?",
+    options: [
+      "They are the same thing",
+      "Debounce fires once after user stops; throttle fires at most once per interval",
+      "Debounce is faster than throttle",
+      "Throttle is only for API calls"
+    ],
+    answer: 1,
+    explanation: "Debounce: delay invocation until X ms after last call — great for search inputs. Throttle: guarantee at most one call every X ms — great for scroll/resize handlers."
+  },
+  {
+    id: "advanced-3", concept: "advanced", type: "mcq", difficulty: "medium",
+    question: "Memoization is a form of:",
+    options: ["Recursion", "Caching based on inputs", "Encryption", "Error handling"],
+    answer: 1,
+    explanation: "Memoization caches return values based on arguments. If the same inputs come again, return cached result — perfect for pure, expensive functions (e.g., fibonacci)."
+  },
+
+  // --- JS Quirks ---
+  {
+    id: "quirks-1", concept: "quirks", type: "output", difficulty: "hard",
+    question: "What is the output?",
+    code: `console.log(typeof null);
+console.log(typeof undefined);
+console.log(typeof NaN);
+console.log(typeof []);`,
+    options: [
+      "object, undefined, number, array",
+      "object, undefined, number, object",
+      "null, undefined, NaN, array",
+      "null, undefined, number, object"
+    ],
+    answer: 1,
+    explanation: "`typeof null === 'object'` is a famous JS bug (kept for compatibility). Arrays are objects. NaN is a number type."
+  },
+  {
+    id: "quirks-2", concept: "quirks", type: "output", difficulty: "medium",
+    question: "What is the output?",
+    code: `console.log(0.1 + 0.2 === 0.3);
+console.log(0.1 + 0.2);`,
+    options: [
+      "true, 0.3",
+      "false, 0.30000000000000004",
+      "true, 0.30000000000000004",
+      "Error"
+    ],
+    answer: 1,
+    explanation: "IEEE 754 floating-point can't represent 0.1 or 0.2 exactly in binary. Use `Math.abs(a - b) < Number.EPSILON` for comparison, or libraries like decimal.js."
+  },
+  {
+    id: "quirks-3", concept: "quirks", type: "output", difficulty: "hard",
+    question: "What is the output?",
+    code: `console.log(true + true);
+console.log(true + '1');
+console.log('5' - 3);
+console.log('5' + 3);`,
+    options: [
+      "2, 'true1', 2, '53'",
+      "2, '11', 2, '53'",
+      "true, true, 2, 8",
+      "Error"
+    ],
+    answer: 0,
+    explanation: "true coerces to 1 in arithmetic. `+` with string → concatenation. `-` forces numeric conversion. Classic coercion gotchas."
+  },
+];
+
+// ============================================================
+// DATA: TYPESCRIPT QUESTIONS
+// ============================================================
+const TS_QUESTIONS = [
+  // Basics
+  {
+    id: "ts-basics-1", concept: "basics", type: "mcq", difficulty: "easy",
+    question: "What's the difference between `any` and `unknown`?",
+    options: [
+      "They are identical",
+      "`any` disables type checking; `unknown` requires narrowing before use",
+      "`unknown` is faster",
+      "`any` is deprecated"
+    ],
+    answer: 1,
+    explanation: "`any` opts out of type checking entirely. `unknown` is the type-safe alternative: you must narrow (typeof, instanceof, type guard) before using it. Always prefer `unknown`."
+  },
+  {
+    id: "ts-basics-2", concept: "basics", type: "explanation", difficulty: "easy",
+    question: "What is the `never` type used for?",
+    options: [
+      "For functions that never exist",
+      "Represents values that never occur (e.g., function that throws or infinite loop)",
+      "A synonym for `null`",
+      "Same as `void`"
+    ],
+    answer: 1,
+    explanation: "`never` represents values that can't happen — functions that throw/loop forever, or exhaustiveness checks in switch statements. Unlike `void` (which returns undefined), `never` returns nothing because execution never completes."
+  },
+  {
+    id: "ts-basics-3", concept: "basics", type: "output", difficulty: "medium",
+    question: "Will this TypeScript code compile?",
+    code: `let x: unknown = 'hello';
+let len: number = x.length;`,
+    options: [
+      "Yes, len = 5",
+      "No — can't access .length on unknown without narrowing",
+      "Yes, but len = undefined",
+      "Runtime error"
+    ],
+    answer: 1,
+    explanation: "TypeScript errors: 'Object is of type unknown'. You must narrow first: `if (typeof x === 'string') { let len = x.length; }`"
+  },
+
+  // Interfaces vs Types
+  {
+    id: "ts-interfaces-1", concept: "interfaces", type: "mcq", difficulty: "medium",
+    question: "Which statement is TRUE about `interface` vs `type`?",
+    options: [
+      "They are identical in every way",
+      "Only `type` can define object shapes",
+      "`interface` supports declaration merging; `type` does not",
+      "`interface` can define union types; `type` cannot"
+    ],
+    answer: 2,
+    explanation: "Key differences: interfaces support declaration merging (same-name interfaces combine). `type` supports unions, intersections, mapped types, tuples, primitives. For object shapes, either works — use interface for public APIs (extendable), type for everything else."
+  },
+  {
+    id: "ts-interfaces-2", concept: "interfaces", type: "output", difficulty: "medium",
+    question: "Will this compile?",
+    code: `interface User { name: string }
+interface User { age: number }
+const u: User = { name: 'A', age: 30 };`,
+    options: [
+      "Error: duplicate identifier",
+      "Yes — interfaces merge, User now requires both",
+      "Yes — second overrides first",
+      "Only `age` is required"
+    ],
+    answer: 1,
+    explanation: "Declaration merging: multiple interfaces with the same name combine. This is why interfaces are preferred for extendable library APIs. You cannot do this with `type`."
+  },
+  {
+    id: "ts-interfaces-3", concept: "interfaces", type: "mcq", difficulty: "easy",
+    question: "Which can extend both classes AND objects?",
+    options: ["Only interface", "Only type", "Both interface and type", "Neither"],
+    answer: 2,
+    explanation: "Both support extension. `interface B extends A {}` and `type B = A & { ... }`. Types use intersection, interfaces use `extends`."
+  },
+
+  // Generics
+  {
+    id: "ts-generics-1", concept: "generics", type: "mcq", difficulty: "easy",
+    question: "What problem do generics solve?",
+    options: [
+      "They make code run faster",
+      "They allow writing reusable, type-safe code that preserves type information",
+      "They replace interfaces",
+      "They are only for classes"
+    ],
+    answer: 1,
+    explanation: "Generics parameterize types. Instead of using `any` (losing type safety) or duplicating code, generics like `identity<T>(x: T): T` preserve the specific type through the function."
+  },
+  {
+    id: "ts-generics-2", concept: "generics", type: "output", difficulty: "medium",
+    question: "What is the inferred return type?",
+    code: `function wrap<T>(val: T): { value: T } {
+  return { value: val };
+}
+const r = wrap('hi');`,
+    options: [
+      "{ value: any }",
+      "{ value: string }",
+      "{ value: unknown }",
+      "string"
+    ],
+    answer: 1,
+    explanation: "TypeScript infers T = 'hi' (or widens to string). Return type becomes `{ value: string }`. This preservation of types is the whole point of generics."
+  },
+  {
+    id: "ts-generics-3", concept: "generics", type: "mcq", difficulty: "medium",
+    question: "What does `<T extends object>` mean?",
+    options: [
+      "T must be exactly the type `object`",
+      "T must be assignable to `object` — a constraint limiting what types T can be",
+      "T inherits from the Object class",
+      "Syntax error"
+    ],
+    answer: 1,
+    explanation: "Generic constraints restrict what types can fill T. `<T extends object>` means T must be a non-primitive. `<T extends { id: number }>` requires T to have an id property."
+  },
+
+  // Unions & Intersections
+  {
+    id: "ts-unions-1", concept: "unions", type: "mcq", difficulty: "easy",
+    question: "What does `string | number` mean?",
+    options: [
+      "A value that is both a string and a number",
+      "A value that is either a string or a number",
+      "A string converted to a number",
+      "Syntax error"
+    ],
+    answer: 1,
+    explanation: "`|` is union — the value can be any of the listed types. `&` is intersection — the value must satisfy all."
+  },
+  {
+    id: "ts-unions-2", concept: "unions", type: "explanation", difficulty: "medium",
+    question: "What is a discriminated union?",
+    options: [
+      "A union with only primitive types",
+      "A union where each member has a common literal property used for narrowing",
+      "A deprecated TS feature",
+      "Same as intersection"
+    ],
+    answer: 1,
+    explanation: "Discriminated (tagged) unions have a common literal property (often `kind` or `type`) so TS can narrow by checking it. E.g., `type Shape = { kind: 'circle', r: number } | { kind: 'square', s: number }`."
+  },
+  {
+    id: "ts-unions-3", concept: "unions", type: "output", difficulty: "medium",
+    question: "What is the type of `z`?",
+    code: `type A = { a: string };
+type B = { b: number };
+const z: A & B = { a: 'x', b: 1 };`,
+    options: [
+      "Only A",
+      "Only B",
+      "Requires BOTH a and b — intersection combines",
+      "Error"
+    ],
+    answer: 2,
+    explanation: "Intersection (`&`) combines types — the value must have all properties of both. Unions (`|`) allow either."
+  },
+
+  // Utility Types
+  {
+    id: "ts-utility-1", concept: "utility", type: "mcq", difficulty: "medium",
+    question: "Which utility type makes all properties of T optional?",
+    options: ["Required<T>", "Partial<T>", "Readonly<T>", "Pick<T>"],
+    answer: 1,
+    explanation: "Partial<T> — all properties optional. Required<T> — all required (opposite). Readonly<T> — all readonly. Pick<T, K> — subset."
+  },
+  {
+    id: "ts-utility-2", concept: "utility", type: "output", difficulty: "medium",
+    question: "What is the type?",
+    code: `interface User { id: number; name: string; email: string; }
+type UserPreview = Pick<User, 'id' | 'name'>;`,
+    options: [
+      "{ id: number; name: string }",
+      "{ id: number; name: string; email: string }",
+      "{ email: string }",
+      "any"
+    ],
+    answer: 0,
+    explanation: "Pick selects specific keys. Omit does the opposite: `Omit<User, 'email'>` would give the same result here."
+  },
+  {
+    id: "ts-utility-3", concept: "utility", type: "output", difficulty: "hard",
+    question: "What is the type of `R`?",
+    code: `function getUser() {
+  return { id: 1, name: 'A' };
+}
+type R = ReturnType<typeof getUser>;`,
+    options: [
+      "Function",
+      "{ id: number; name: string }",
+      "any",
+      "undefined"
+    ],
+    answer: 1,
+    explanation: "`typeof getUser` gets the function's type. `ReturnType<>` extracts the return type. Combined, you get the shape of the return value — super useful for deriving types from implementations."
+  },
+  {
+    id: "ts-utility-4", concept: "utility", type: "mcq", difficulty: "medium",
+    question: "What does `Record<string, number>` represent?",
+    options: [
+      "A database record",
+      "An object with string keys and number values",
+      "An array of strings and numbers",
+      "A tuple"
+    ],
+    answer: 1,
+    explanation: "`Record<K, V>` constructs an object type with keys of type K and values of type V. Like `{ [key: string]: number }` but more explicit."
+  },
+
+  // Advanced TS
+  {
+    id: "ts-advanced-1", concept: "advanced-ts", type: "explanation", difficulty: "hard",
+    question: "What does `infer` do?",
+    options: [
+      "Imports types",
+      "In a conditional type, captures a type within an extends clause for later use",
+      "Casts types at runtime",
+      "Creates generic types"
+    ],
+    answer: 1,
+    explanation: "`infer` is used in conditional types to extract a type. E.g., `type ReturnType<T> = T extends (...args: any[]) => infer R ? R : never` extracts R (the return type) when T is a function."
+  },
+  {
+    id: "ts-advanced-2", concept: "advanced-ts", type: "output", difficulty: "hard",
+    question: "What is the resulting type?",
+    code: `type Flatten<T> = T extends Array<infer U> ? U : T;
+type A = Flatten<string[]>;
+type B = Flatten<number>;`,
+    options: [
+      "A = string[], B = number",
+      "A = string, B = number",
+      "A = any, B = any",
+      "Error"
+    ],
+    answer: 1,
+    explanation: "When T is an array, `infer U` captures the element type. A = string (element of string[]). B = number (not an array, returns T itself)."
+  },
+  {
+    id: "ts-advanced-3", concept: "advanced-ts", type: "mcq", difficulty: "medium",
+    question: "What are mapped types used for?",
+    options: [
+      "Creating maps (key-value storage)",
+      "Iterating over keys of a type to transform its properties",
+      "Mapping arrays to objects",
+      "A deprecated feature"
+    ],
+    answer: 1,
+    explanation: "Mapped types iterate over a type's keys to create new types. E.g., `type Readonly<T> = { readonly [K in keyof T]: T[K] }`. This is how most utility types are built."
+  },
+
+  // Type Guards
+  {
+    id: "ts-guards-1", concept: "guards", type: "output", difficulty: "medium",
+    question: "What is `x` inside the if block?",
+    code: `function f(x: string | number) {
+  if (typeof x === 'string') {
+    // What's the type of x here?
+  }
+}`,
+    options: [
+      "string | number",
+      "string",
+      "unknown",
+      "any"
+    ],
+    answer: 1,
+    explanation: "TypeScript narrows the type within the guard. After `typeof x === 'string'`, x is known to be a string. This is called narrowing."
+  },
+  {
+    id: "ts-guards-2", concept: "guards", type: "explanation", difficulty: "medium",
+    question: "What is a user-defined type guard?",
+    options: [
+      "A TS class with private fields",
+      "A function with return type `val is Type` that tells TS how to narrow",
+      "An interface that validates data",
+      "Only for React"
+    ],
+    answer: 1,
+    explanation: "A function like `function isDog(x: Animal): x is Dog { return x.bark !== undefined; }`. TS uses the `x is Dog` predicate to narrow types after the function returns true."
+  },
+  {
+    id: "ts-guards-3", concept: "guards", type: "mcq", difficulty: "easy",
+    question: "Which is NOT a valid narrowing technique?",
+    options: ["typeof check", "instanceof check", "`in` operator", "delete operator"],
+    answer: 3,
+    explanation: "`typeof`, `instanceof`, `in`, equality checks, and user-defined guards narrow types. `delete` is a runtime operation that doesn't inform TypeScript's type narrowing."
+  },
+
+  // keyof & typeof
+  {
+    id: "ts-keyof-1", concept: "keyof", type: "output", difficulty: "medium",
+    question: "What is the type?",
+    code: `interface User { id: number; name: string; }
+type K = keyof User;`,
+    options: [
+      "'id' | 'name'",
+      "string",
+      "User",
+      "{id: number, name: string}"
+    ],
+    answer: 0,
+    explanation: "`keyof` produces a union of property names (as string literal types). Essential for generic object utilities."
+  },
+  {
+    id: "ts-keyof-2", concept: "keyof", type: "mcq", difficulty: "hard",
+    question: "What does `typeof` do in a TYPE position?",
+    options: [
+      "Returns a string like 'string', 'number'",
+      "Gets the TYPE of a runtime value (the reverse of inference)",
+      "Deletes a type",
+      "Same as in JavaScript"
+    ],
+    answer: 1,
+    explanation: "In value position, `typeof x` returns a string at runtime. In TYPE position (`type T = typeof x`), it extracts the static type of x. Combine with keyof: `keyof typeof config`."
+  },
+  {
+    id: "ts-keyof-3", concept: "keyof", type: "output", difficulty: "hard",
+    question: "What is the inferred return type?",
+    code: `function getProp<T, K extends keyof T>(obj: T, key: K) {
+  return obj[key];
+}
+const user = { id: 1, name: 'A' };
+const r = getProp(user, 'name');`,
+    options: [
+      "any",
+      "string",
+      "string | number",
+      "unknown"
+    ],
+    answer: 1,
+    explanation: "`K extends keyof T` constrains key to valid property names. The return `T[K]` is an indexed access type — for key='name', that's string. This is the canonical type-safe property getter."
+  },
+];
+
+// ============================================================
+// DATA: MACHINE CODING PROBLEMS
+// ============================================================
+const MACHINE_CODING = [
+  {
+    id: "mc-flatten",
+    title: "Flatten Nested Object",
+    difficulty: "medium",
+    tags: ["Recursion", "Objects"],
+    description: "Write a function that flattens a nested object. Nested keys should be joined with dots (e.g., 'a.b.c').",
+    example: `Input:  { a: 1, b: { c: 2, d: { e: 3 } } }
+Output: { a: 1, 'b.c': 2, 'b.d.e': 3 }`,
+    solution: `function flatten(obj, prefix = '', result = {}) {
+  for (const key in obj) {
+    const newKey = prefix ? \`\${prefix}.\${key}\` : key;
+    const val = obj[key];
+    if (val !== null && typeof val === 'object' && !Array.isArray(val)) {
+      flatten(val, newKey, result);
+    } else {
+      result[newKey] = val;
+    }
+  }
+  return result;
+}`,
+    explanation: "Recursively traverse the object. For each key, if the value is a plain object, recurse with an extended prefix. Otherwise, assign to result. Arrays and null are treated as leaves to avoid over-flattening."
+  },
+  {
+    id: "mc-debounce",
+    title: "Debounce Function",
+    difficulty: "medium",
+    tags: ["Closures", "Async"],
+    description: "Implement a debounce function. The returned function should only execute after `delay` ms have passed since its last call.",
+    example: `const search = debounce(query => api(query), 300);
+search('a'); search('ap'); search('app');
+// Only 'app' triggers the API call, 300ms after the last call.`,
+    solution: `function debounce(fn, delay) {
+  let timer;
+  return function(...args) {
+    clearTimeout(timer);
+    timer = setTimeout(() => fn.apply(this, args), delay);
+  };
+}`,
+    explanation: "Use closure to hold the timer. Each call clears the previous timer and sets a new one. The original function only fires after the user 'stops' calling for `delay` ms. Perfect for search boxes."
+  },
+  {
+    id: "mc-throttle",
+    title: "Throttle Function",
+    difficulty: "medium",
+    tags: ["Closures", "Async"],
+    description: "Implement throttle: call fn at most once per `limit` ms.",
+    example: `const onScroll = throttle(handleScroll, 100);
+// Fires immediately, then ignores calls until 100ms pass.`,
+    solution: `function throttle(fn, limit) {
+  let lastCall = 0;
+  return function(...args) {
+    const now = Date.now();
+    if (now - lastCall >= limit) {
+      lastCall = now;
+      fn.apply(this, args);
+    }
+  };
+}`,
+    explanation: "Track the last execution time. Only invoke if enough time has passed since last call. Variations exist: trailing-edge throttle uses setTimeout to fire the last call after the window."
+  },
+  {
+    id: "mc-deepclone",
+    title: "Deep Clone",
+    difficulty: "medium",
+    tags: ["Recursion", "Objects"],
+    description: "Write a deep clone function (without using structuredClone or JSON methods). Handle objects, arrays, dates, and circular references.",
+    example: `const orig = { a: 1, b: { c: [1, 2, 3] } };
+const copy = deepClone(orig);
+copy.b.c.push(4); // doesn't affect orig`,
+    solution: `function deepClone(val, seen = new WeakMap()) {
+  if (val === null || typeof val !== 'object') return val;
+  if (val instanceof Date) return new Date(val);
+  if (seen.has(val)) return seen.get(val);
+
+  const result = Array.isArray(val) ? [] : {};
+  seen.set(val, result);
+
+  for (const key of Object.keys(val)) {
+    result[key] = deepClone(val[key], seen);
+  }
+  return result;
+}`,
+    explanation: "Recurse through object/array properties. Use WeakMap to track visited objects and handle circular references. Handle Date (and optionally Map, Set, RegExp) specially because they need their own constructors."
+  },
+  {
+    id: "mc-curry",
+    title: "Curry Function",
+    difficulty: "hard",
+    tags: ["Closures", "Functional"],
+    description: "Implement a curry function. `curry(fn)` should return a curried version that collects args until enough are provided.",
+    example: `const add = (a, b, c) => a + b + c;
+const curried = curry(add);
+curried(1)(2)(3); // 6
+curried(1, 2)(3); // 6
+curried(1)(2, 3); // 6`,
+    solution: `function curry(fn) {
+  return function curried(...args) {
+    if (args.length >= fn.length) {
+      return fn.apply(this, args);
+    }
+    return function(...rest) {
+      return curried.apply(this, [...args, ...rest]);
+    };
+  };
+}`,
+    explanation: "Use `fn.length` (arity) to know how many args are needed. If we have enough, call the function. Otherwise, return a new function that accumulates more args via closure."
+  },
+  {
+    id: "mc-memoize",
+    title: "Memoize Function",
+    difficulty: "easy",
+    tags: ["Closures", "Caching"],
+    description: "Implement memoize: cache results based on arguments.",
+    example: `const slowAdd = (a, b) => a + b;
+const memoAdd = memoize(slowAdd);
+memoAdd(1, 2); // computes, returns 3
+memoAdd(1, 2); // cached, returns 3`,
+    solution: `function memoize(fn) {
+  const cache = new Map();
+  return function(...args) {
+    const key = JSON.stringify(args);
+    if (cache.has(key)) return cache.get(key);
+    const result = fn.apply(this, args);
+    cache.set(key, result);
+    return result;
+  };
+}`,
+    explanation: "Store results in a Map keyed by serialized args. Works for primitive arguments. For objects, consider a WeakMap or custom hashing. Only memoize PURE functions — side effects will be cached too!"
+  },
+  {
+    id: "mc-promiseall",
+    title: "Promise.all Polyfill",
+    difficulty: "hard",
+    tags: ["Promises", "Async"],
+    description: "Implement Promise.all from scratch.",
+    example: `myPromiseAll([p1, p2, p3]).then(results => ...);
+// Resolves with array of results; rejects on first rejection.`,
+    solution: `function myPromiseAll(promises) {
+  return new Promise((resolve, reject) => {
+    const results = [];
+    let completed = 0;
+    if (promises.length === 0) return resolve([]);
+
+    promises.forEach((p, i) => {
+      Promise.resolve(p).then(
+        value => {
+          results[i] = value;
+          completed++;
+          if (completed === promises.length) resolve(results);
+        },
+        err => reject(err)
+      );
+    });
+  });
+}`,
+    explanation: "Create a new Promise. For each input, wrap in Promise.resolve (handles non-promise values too). Store results by index to preserve order. Resolve when all complete; reject immediately on any failure."
+  },
+  {
+    id: "mc-eventemitter",
+    title: "Event Emitter",
+    difficulty: "medium",
+    tags: ["OOP", "Design Patterns"],
+    description: "Build a pub/sub EventEmitter with on, off, emit, and once methods.",
+    example: `const ee = new EventEmitter();
+ee.on('msg', data => console.log(data));
+ee.emit('msg', 'hi'); // logs 'hi'
+ee.off('msg', handler);`,
+    solution: `class EventEmitter {
+  constructor() { this.events = {}; }
+
+  on(event, fn) {
+    (this.events[event] ||= []).push(fn);
+    return this;
+  }
+
+  off(event, fn) {
+    if (!this.events[event]) return this;
+    this.events[event] = this.events[event].filter(h => h !== fn);
+    return this;
+  }
+
+  emit(event, ...args) {
+    (this.events[event] || []).forEach(fn => fn(...args));
+    return this;
+  }
+
+  once(event, fn) {
+    const handler = (...args) => {
+      fn(...args);
+      this.off(event, handler);
+    };
+    return this.on(event, handler);
+  }
+}`,
+    explanation: "Store handlers by event name. `emit` fires all handlers. `once` wraps the handler to self-remove after first call. Returning `this` enables chaining (common API pattern)."
+  },
+  {
+    id: "mc-flattenArray",
+    title: "Flatten Array (N levels)",
+    difficulty: "easy",
+    tags: ["Recursion", "Arrays"],
+    description: "Flatten a nested array to a single level, or to N levels deep.",
+    example: `flatten([1, [2, [3, [4]]]]); // [1, 2, 3, 4]
+flatten([1, [2, [3]]], 1); // [1, 2, [3]]`,
+    solution: `function flatten(arr, depth = Infinity) {
+  const result = [];
+  for (const item of arr) {
+    if (Array.isArray(item) && depth > 0) {
+      result.push(...flatten(item, depth - 1));
+    } else {
+      result.push(item);
+    }
+  }
+  return result;
+}
+// Built-in: arr.flat(depth)`,
+    explanation: "Recursively check each item. If it's an array and depth > 0, recurse with depth-1. Otherwise, push as-is. Modern JS has Array.prototype.flat() which does this natively."
+  },
+  {
+    id: "mc-bind",
+    title: "Custom Function.prototype.bind",
+    difficulty: "hard",
+    tags: ["this", "Prototypes"],
+    description: "Implement `Function.prototype.bind` from scratch.",
+    example: `function greet(g) { return g + ', ' + this.name; }
+const bound = greet.myBind({ name: 'Alice' }, 'Hello');
+bound(); // 'Hello, Alice'`,
+    solution: `Function.prototype.myBind = function(context, ...boundArgs) {
+  const fn = this;
+  return function(...args) {
+    return fn.apply(context, [...boundArgs, ...args]);
+  };
+};`,
+    explanation: "`this` inside myBind refers to the function you're binding. Return a new function that, when called, invokes the original with the bound context and combined args. Real `bind` also handles the `new` operator — omitted here for simplicity."
+  },
+];
+
+// ============================================================
+// HELPERS
+// ============================================================
+const getAllQuestions = (lang) => lang === "js" ? JS_QUESTIONS : TS_QUESTIONS;
+const getConcepts = (lang) => lang === "js" ? JS_CONCEPTS : TS_CONCEPTS;
+
+const getQuestionsByConcept = (lang, conceptId) =>
+  getAllQuestions(lang).filter(q => q.concept === conceptId);
+
+const shuffle = (arr) => {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+
+// ============================================================
+// CODE BLOCK (lightweight syntax highlight)
+// ============================================================
+const CodeBlock = ({ code, lang = "javascript" }) => {
+  const highlighted = useMemo(() => {
+    if (!code) return "";
+    // Simple JS/TS highlighter using tokens
+    const keywords = /\b(const|let|var|function|return|if|else|for|while|class|extends|new|this|super|async|await|typeof|instanceof|of|in|try|catch|throw|finally|import|export|default|from|as|interface|type|extends|implements|public|private|protected|readonly|enum|keyof|infer|never|unknown|any|void|string|number|boolean|null|undefined|true|false)\b/g;
+    const strings = /(['"`])((?:\\\1|(?!\1).)*?)\1/g;
+    const comments = /(\/\/.*$|\/\*[\s\S]*?\*\/)/gm;
+    const numbers = /\b(\d+(\.\d+)?)\b/g;
+    const fns = /\b([a-zA-Z_$][\w$]*)(?=\s*\()/g;
+
+    let html = code
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+
+    // Replace in careful order using placeholders
+    const tokens = [];
+    const tag = (match) => {
+      const i = tokens.length;
+      tokens.push(match);
+      return `\u0000${i}\u0000`;
+    };
+
+    html = html.replace(comments, (m) => tag(`<span class="tk-cm">${m}</span>`));
+    html = html.replace(strings, (m) => tag(`<span class="tk-st">${m}</span>`));
+    html = html.replace(keywords, (m) => `<span class="tk-kw">${m}</span>`);
+    html = html.replace(numbers, (m) => `<span class="tk-nm">${m}</span>`);
+    html = html.replace(fns, (m) => `<span class="tk-fn">${m}</span>`);
+
+    html = html.replace(/\u0000(\d+)\u0000/g, (_, i) => tokens[parseInt(i)]);
+    return html;
+  }, [code]);
+
+  return (
+    <pre className="code-block">
+      <code dangerouslySetInnerHTML={{ __html: highlighted }} />
+    </pre>
+  );
+};
+
+// ============================================================
+// QUESTION CARD COMPONENT
+// ============================================================
+const QuestionCard = ({ q, onAnswer, showAnswer, selected, locked }) => {
+  const typeLabel = {
+    output: "Output",
+    mcq: "Multiple Choice",
+    error: "Find the Issue",
+    explanation: "Concept",
+  }[q.type] || "Question";
+
+  const diffColor = {
+    easy: "text-emerald-400 border-emerald-500/30 bg-emerald-500/10",
+    medium: "text-amber-400 border-amber-500/30 bg-amber-500/10",
+    hard: "text-rose-400 border-rose-500/30 bg-rose-500/10",
+  }[q.difficulty];
+
+  return (
+    <div className="card">
+      <div className="flex flex-wrap items-center gap-2 mb-4 text-xs">
+        <span className="px-2 py-1 rounded-md bg-yellow-400/10 text-yellow-400 border border-yellow-400/30 font-mono uppercase tracking-wider">
+          {typeLabel}
+        </span>
+        <span className={`px-2 py-1 rounded-md border font-mono uppercase tracking-wider ${diffColor}`}>
+          {q.difficulty}
+        </span>
+      </div>
+
+      <h3 className="text-lg md:text-xl font-semibold text-neutral-100 mb-4 leading-snug">
+        {q.question}
+      </h3>
+
+      {q.code && <CodeBlock code={q.code} />}
+
+      <div className="mt-5 space-y-2">
+        {q.options.map((opt, i) => {
+          const isSelected = selected === i;
+          const isCorrect = showAnswer && i === q.answer;
+          const isWrong = showAnswer && isSelected && i !== q.answer;
+
+          let classes = "option-btn";
+          if (isCorrect) classes += " option-correct";
+          else if (isWrong) classes += " option-wrong";
+          else if (isSelected) classes += " option-selected";
+
+          return (
+            <button
+              key={i}
+              disabled={locked}
+              onClick={() => onAnswer(i)}
+              className={classes}
+            >
+              <span className="option-idx">{String.fromCharCode(65 + i)}</span>
+              <span className="option-text">{opt}</span>
+              {isCorrect && <CheckCircle2 className="w-5 h-5 ml-auto flex-shrink-0 text-emerald-400" />}
+              {isWrong && <XCircle className="w-5 h-5 ml-auto flex-shrink-0 text-rose-400" />}
+            </button>
+          );
+        })}
+      </div>
+
+      {showAnswer && (
+        <div className="mt-5 p-4 rounded-lg border border-yellow-400/20 bg-yellow-400/5">
+          <div className="flex items-start gap-2">
+            <Lightbulb className="w-5 h-5 text-yellow-400 mt-0.5 flex-shrink-0" />
+            <div>
+              <div className="text-yellow-400 font-semibold text-sm mb-1 uppercase tracking-wider">Explanation</div>
+              <p className="text-neutral-200 text-sm leading-relaxed">{q.explanation}</p>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// ============================================================
+// PRACTICE MODE (concept-wise)
+// ============================================================
+const PracticeMode = ({ lang, conceptId, onBack }) => {
+  const concept = getConcepts(lang).find(c => c.id === conceptId);
+  const questions = useMemo(() => getQuestionsByConcept(lang, conceptId), [lang, conceptId]);
+  const [idx, setIdx] = useState(0);
+  const [selected, setSelected] = useState(null);
+  const [showAnswer, setShowAnswer] = useState(false);
+  const [correct, setCorrect] = useState(0);
+
+  const q = questions[idx];
+
+  if (!q) {
+    return (
+      <div className="max-w-3xl mx-auto p-6 text-center">
+        <p className="text-neutral-400 mb-4">No questions for this concept yet.</p>
+        <button className="btn-primary" onClick={onBack}>Back</button>
+      </div>
+    );
+  }
+
+  const handleAnswer = (i) => {
+    if (showAnswer) return;
+    setSelected(i);
+    setShowAnswer(true);
+    if (i === q.answer) setCorrect(c => c + 1);
+  };
+
+  const handleNext = () => {
+    if (idx < questions.length - 1) {
+      setIdx(idx + 1);
+      setSelected(null);
+      setShowAnswer(false);
+    }
+  };
+
+  const handlePrev = () => {
+    if (idx > 0) {
+      setIdx(idx - 1);
+      setSelected(null);
+      setShowAnswer(false);
+    }
+  };
+
+  const handleRestart = () => {
+    setIdx(0);
+    setSelected(null);
+    setShowAnswer(false);
+    setCorrect(0);
+  };
+
+  const isLast = idx === questions.length - 1;
+  const isDone = isLast && showAnswer;
+
+  return (
+    <div className="max-w-3xl mx-auto px-4 py-6">
+      <button onClick={onBack} className="flex items-center gap-2 text-neutral-400 hover:text-yellow-400 mb-4 text-sm transition-colors">
+        <ChevronLeft className="w-4 h-4" /> Back to concepts
+      </button>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <div>
+          <div className="text-xs text-neutral-500 font-mono uppercase tracking-wider">{lang === "js" ? "JavaScript" : "TypeScript"} · Practice</div>
+          <h2 className="text-2xl md:text-3xl font-bold text-neutral-100 flex items-center gap-2">
+            <span>{concept.icon}</span> {concept.name}
+          </h2>
+        </div>
+        <div className="text-sm text-neutral-400 font-mono">
+          {idx + 1} / {questions.length} · <span className="text-emerald-400">{correct}</span> correct
+        </div>
+      </div>
+
+      <div className="progress-track mb-6">
+        <div
+          className="progress-fill"
+          style={{ width: `${((idx + (showAnswer ? 1 : 0)) / questions.length) * 100}%` }}
+        />
+      </div>
+
+      <QuestionCard
+        q={q}
+        onAnswer={handleAnswer}
+        showAnswer={showAnswer}
+        selected={selected}
+        locked={showAnswer}
+      />
+
+      <div className="flex justify-between gap-2 mt-6">
+        <button
+          onClick={handlePrev}
+          disabled={idx === 0}
+          className="btn-ghost"
+        >
+          <ChevronLeft className="w-4 h-4" /> Prev
+        </button>
+
+        {isDone ? (
+          <button onClick={handleRestart} className="btn-primary">
+            <RefreshCw className="w-4 h-4" /> Restart · {correct}/{questions.length}
+          </button>
+        ) : (
+          <button
+            onClick={handleNext}
+            disabled={!showAnswer || isLast}
+            className="btn-primary"
+          >
+            Next <ChevronRight className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+};
+
+// ============================================================
+// INTERVIEW MODE (shuffled, cross-concept)
+// ============================================================
+const InterviewMode = ({ onBack, initialLang = "both" }) => {
+  const [lang, setLang] = useState(initialLang);
+  const [count, setCount] = useState(15);
+  const [started, setStarted] = useState(false);
+  const [questions, setQuestions] = useState([]);
+  const [idx, setIdx] = useState(0);
+  const [selected, setSelected] = useState(null);
+  const [showAnswer, setShowAnswer] = useState(false);
+  const [score, setScore] = useState(0);
+  const [answers, setAnswers] = useState([]);
+  const [elapsed, setElapsed] = useState(0);
+  const [finished, setFinished] = useState(false);
+  const timerRef = useRef();
+
+  useEffect(() => {
+    if (started && !finished) {
+      timerRef.current = setInterval(() => setElapsed(e => e + 1), 1000);
+      return () => clearInterval(timerRef.current);
+    }
+  }, [started, finished]);
+
+  const start = () => {
+    let pool = [];
+    if (lang === "js" || lang === "both") pool = pool.concat(JS_QUESTIONS);
+    if (lang === "ts" || lang === "both") pool = pool.concat(TS_QUESTIONS);
+    const selectedQs = shuffle(pool).slice(0, Math.min(count, pool.length));
+    setQuestions(selectedQs);
+    setStarted(true);
+    setIdx(0);
+    setSelected(null);
+    setShowAnswer(false);
+    setScore(0);
+    setAnswers([]);
+    setElapsed(0);
+    setFinished(false);
+  };
+
+  const handleAnswer = (i) => {
+    if (showAnswer) return;
+    setSelected(i);
+    setShowAnswer(true);
+    const q = questions[idx];
+    const isCorrect = i === q.answer;
+    if (isCorrect) setScore(s => s + 1);
+    setAnswers(a => [...a, { q, picked: i, correct: isCorrect }]);
+  };
+
+  const handleNext = () => {
+    if (idx < questions.length - 1) {
+      setIdx(idx + 1);
+      setSelected(null);
+      setShowAnswer(false);
+    } else {
+      setFinished(true);
+      clearInterval(timerRef.current);
+    }
+  };
+
+  const formatTime = (s) => {
+    const m = Math.floor(s / 60);
+    const sec = s % 60;
+    return `${m}:${sec.toString().padStart(2, "0")}`;
+  };
+
+  if (!started) {
+    return (
+      <div className="max-w-2xl mx-auto px-4 py-8">
+        <button onClick={onBack} className="flex items-center gap-2 text-neutral-400 hover:text-yellow-400 mb-6 text-sm transition-colors">
+          <ChevronLeft className="w-4 h-4" /> Back
+        </button>
+
+        <div className="card">
+          <div className="flex items-center gap-3 mb-6">
+            <div className="w-12 h-12 rounded-xl bg-yellow-400 flex items-center justify-center">
+              <Shuffle className="w-6 h-6 text-black" />
+            </div>
+            <div>
+              <h2 className="text-2xl md:text-3xl font-bold text-neutral-100">Interview Mode</h2>
+              <p className="text-sm text-neutral-400">Shuffled questions across concepts · timed</p>
+            </div>
+          </div>
+
+          <div className="space-y-5">
+            <div>
+              <label className="text-xs text-neutral-400 font-mono uppercase tracking-wider block mb-2">Language</label>
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  { v: "js", label: "JavaScript" },
+                  { v: "ts", label: "TypeScript" },
+                  { v: "both", label: "Both" },
+                ].map(o => (
+                  <button
+                    key={o.v}
+                    onClick={() => setLang(o.v)}
+                    className={`segmented-btn ${lang === o.v ? "active" : ""}`}
+                  >
+                    {o.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs text-neutral-400 font-mono uppercase tracking-wider block mb-2">
+                Question Count: <span className="text-yellow-400">{count}</span>
+              </label>
+              <input
+                type="range"
+                min={5} max={30} step={5}
+                value={count}
+                onChange={(e) => setCount(parseInt(e.target.value))}
+                className="range-input"
+              />
+            </div>
+
+            <button onClick={start} className="btn-primary w-full justify-center py-3 text-base">
+              <PlayCircle className="w-5 h-5" /> Begin Interview
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (finished) {
+    const pct = Math.round((score / questions.length) * 100);
+    const grade = pct >= 90 ? "Outstanding" : pct >= 75 ? "Strong" : pct >= 60 ? "Solid" : pct >= 40 ? "Keep going" : "More practice";
+    return (
+      <div className="max-w-3xl mx-auto px-4 py-8">
+        <div className="card text-center">
+          <Trophy className="w-16 h-16 mx-auto text-yellow-400 mb-4" />
+          <h2 className="text-3xl md:text-4xl font-bold text-neutral-100 mb-2">{grade}</h2>
+          <p className="text-neutral-400 mb-6">Interview complete</p>
+
+          <div className="grid grid-cols-3 gap-3 mb-6">
+            <div className="stat-tile">
+              <div className="text-3xl md:text-4xl font-bold text-yellow-400">{score}/{questions.length}</div>
+              <div className="text-xs text-neutral-400 uppercase tracking-wider mt-1">Score</div>
+            </div>
+            <div className="stat-tile">
+              <div className="text-3xl md:text-4xl font-bold text-emerald-400">{pct}%</div>
+              <div className="text-xs text-neutral-400 uppercase tracking-wider mt-1">Accuracy</div>
+            </div>
+            <div className="stat-tile">
+              <div className="text-3xl md:text-4xl font-bold text-sky-400">{formatTime(elapsed)}</div>
+              <div className="text-xs text-neutral-400 uppercase tracking-wider mt-1">Time</div>
+            </div>
+          </div>
+
+          <div className="flex gap-2 justify-center flex-wrap">
+            <button onClick={() => { setStarted(false); setFinished(false); }} className="btn-primary">
+              <RefreshCw className="w-4 h-4" /> New Interview
+            </button>
+            <button onClick={onBack} className="btn-ghost">
+              <Home className="w-4 h-4" /> Home
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-8">
+          <h3 className="text-lg font-bold text-neutral-100 mb-4 font-mono uppercase tracking-wider">// Review</h3>
+          <div className="space-y-3">
+            {answers.map((a, i) => (
+              <div key={i} className={`review-item ${a.correct ? "review-correct" : "review-wrong"}`}>
+                <div className="flex items-start gap-3">
+                  {a.correct ? (
+                    <CheckCircle2 className="w-5 h-5 text-emerald-400 mt-0.5 flex-shrink-0" />
+                  ) : (
+                    <XCircle className="w-5 h-5 text-rose-400 mt-0.5 flex-shrink-0" />
+                  )}
+                  <div className="min-w-0">
+                    <div className="text-sm text-neutral-300 mb-1">
+                      <span className="text-neutral-500 font-mono">Q{i + 1}.</span> {a.q.question}
+                    </div>
+                    {!a.correct && (
+                      <div className="text-xs text-neutral-400">
+                        <span className="text-rose-400">Your answer:</span> {a.q.options[a.picked]}<br/>
+                        <span className="text-emerald-400">Correct:</span> {a.q.options[a.q.answer]}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const q = questions[idx];
+  return (
+    <div className="max-w-3xl mx-auto px-4 py-6">
+      <div className="flex items-center justify-between mb-4">
+        <button onClick={() => { setStarted(false); setFinished(false); }} className="text-sm text-neutral-400 hover:text-yellow-400 transition-colors">
+          <ChevronLeft className="w-4 h-4 inline" /> Exit
+        </button>
+        <div className="flex items-center gap-3 text-sm font-mono">
+          <div className="flex items-center gap-1 text-neutral-300"><Timer className="w-4 h-4" />{formatTime(elapsed)}</div>
+          <div className="text-yellow-400">{idx + 1}/{questions.length}</div>
+          <div className="text-emerald-400">✓{score}</div>
+        </div>
+      </div>
+
+      <div className="progress-track mb-6">
+        <div className="progress-fill" style={{ width: `${((idx + (showAnswer ? 1 : 0)) / questions.length) * 100}%` }} />
+      </div>
+
+      <QuestionCard q={q} onAnswer={handleAnswer} showAnswer={showAnswer} selected={selected} locked={showAnswer} />
+
+      <div className="flex justify-end mt-6">
+        <button
+          onClick={handleNext}
+          disabled={!showAnswer}
+          className="btn-primary"
+        >
+          {idx === questions.length - 1 ? "Finish" : "Next"} <ChevronRight className="w-4 h-4" />
+        </button>
+      </div>
+    </div>
+  );
+};
+
+// ============================================================
+// MACHINE CODING MODE
+// ============================================================
+const MachineCodingMode = ({ onBack }) => {
+  const [selected, setSelected] = useState(null);
+  const [showSol, setShowSol] = useState(false);
+
+  if (selected) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 py-6">
+        <button onClick={() => { setSelected(null); setShowSol(false); }} className="flex items-center gap-2 text-neutral-400 hover:text-yellow-400 mb-4 text-sm transition-colors">
+          <ChevronLeft className="w-4 h-4" /> Back to problems
+        </button>
+
+        <div className="card">
+          <div className="flex flex-wrap items-center gap-2 mb-3">
+            {selected.tags.map(t => (
+              <span key={t} className="px-2 py-1 text-xs rounded-md bg-neutral-800 text-neutral-300 font-mono">{t}</span>
+            ))}
+            <span className={`px-2 py-1 text-xs rounded-md border font-mono uppercase ${
+              selected.difficulty === "easy" ? "text-emerald-400 border-emerald-500/30 bg-emerald-500/10" :
+              selected.difficulty === "medium" ? "text-amber-400 border-amber-500/30 bg-amber-500/10" :
+              "text-rose-400 border-rose-500/30 bg-rose-500/10"
+            }`}>{selected.difficulty}</span>
+          </div>
+
+          <h2 className="text-2xl md:text-3xl font-bold text-neutral-100 mb-3">{selected.title}</h2>
+          <p className="text-neutral-300 leading-relaxed mb-4">{selected.description}</p>
+
+          <div className="mb-4">
+            <div className="text-xs text-neutral-500 font-mono uppercase tracking-wider mb-2">// Example</div>
+            <CodeBlock code={selected.example} />
+          </div>
+
+          <button
+            onClick={() => setShowSol(!showSol)}
+            className="btn-ghost"
+          >
+            {showSol ? <><EyeOff className="w-4 h-4" /> Hide Solution</> : <><Eye className="w-4 h-4" /> Show Solution</>}
+          </button>
+
+          {showSol && (
+            <div className="mt-5">
+              <div className="text-xs text-neutral-500 font-mono uppercase tracking-wider mb-2">// Solution</div>
+              <CodeBlock code={selected.solution} />
+              <div className="mt-4 p-4 rounded-lg border border-yellow-400/20 bg-yellow-400/5">
+                <div className="flex items-start gap-2">
+                  <Lightbulb className="w-5 h-5 text-yellow-400 mt-0.5 flex-shrink-0" />
+                  <div>
+                    <div className="text-yellow-400 font-semibold text-sm mb-1 uppercase tracking-wider">Approach</div>
+                    <p className="text-neutral-200 text-sm leading-relaxed">{selected.explanation}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-4xl mx-auto px-4 py-6">
+      <button onClick={onBack} className="flex items-center gap-2 text-neutral-400 hover:text-yellow-400 mb-4 text-sm transition-colors">
+        <ChevronLeft className="w-4 h-4" /> Home
+      </button>
+
+      <div className="mb-6">
+        <div className="text-xs text-neutral-500 font-mono uppercase tracking-wider">Classic Interview Problems</div>
+        <h2 className="text-2xl md:text-4xl font-bold text-neutral-100">Machine Coding</h2>
+        <p className="text-neutral-400 mt-2">Implementation challenges that come up constantly. Try first, then peek at the solution.</p>
+      </div>
+
+      <div className="grid gap-3 md:grid-cols-2">
+        {MACHINE_CODING.map(mc => (
+          <button
+            key={mc.id}
+            onClick={() => setSelected(mc)}
+            className="mc-card"
+          >
+            <div className="flex items-center justify-between mb-2">
+              <span className={`px-2 py-0.5 text-[10px] rounded-md border font-mono uppercase tracking-wider ${
+                mc.difficulty === "easy" ? "text-emerald-400 border-emerald-500/30 bg-emerald-500/10" :
+                mc.difficulty === "medium" ? "text-amber-400 border-amber-500/30 bg-amber-500/10" :
+                "text-rose-400 border-rose-500/30 bg-rose-500/10"
+              }`}>{mc.difficulty}</span>
+              <ChevronRight className="w-4 h-4 text-neutral-500 group-hover:text-yellow-400 transition-colors" />
+            </div>
+            <h3 className="text-lg font-semibold text-neutral-100 mb-1">{mc.title}</h3>
+            <div className="flex flex-wrap gap-1 mt-2">
+              {mc.tags.map(t => (
+                <span key={t} className="text-[10px] px-1.5 py-0.5 rounded bg-neutral-800 text-neutral-400 font-mono">{t}</span>
+              ))}
+            </div>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+// ============================================================
+// CONCEPT LIST (for a language)
+// ============================================================
+const ConceptList = ({ lang, onPick, onBack }) => {
+  const concepts = getConcepts(lang);
+  const allQs = getAllQuestions(lang);
+  return (
+    <div className="max-w-5xl mx-auto px-4 py-6">
+      <button onClick={onBack} className="flex items-center gap-2 text-neutral-400 hover:text-yellow-400 mb-4 text-sm transition-colors">
+        <ChevronLeft className="w-4 h-4" /> Home
+      </button>
+
+      <div className="mb-6">
+        <div className="text-xs text-neutral-500 font-mono uppercase tracking-wider">
+          {lang === "js" ? "JavaScript Practice" : "TypeScript Practice"}
+        </div>
+        <h2 className="text-2xl md:text-4xl font-bold text-neutral-100">
+          {lang === "js" ? "Master JavaScript, concept by concept" : "Master TypeScript, concept by concept"}
+        </h2>
+        <p className="text-neutral-400 mt-2">Pick a concept to start practicing. Output guessing, MCQs, and more.</p>
+        <div className="flex gap-4 mt-3 text-sm text-neutral-500 font-mono">
+          <span>{concepts.length} concepts</span>
+          <span>·</span>
+          <span>{allQs.length} questions</span>
+        </div>
+      </div>
+
+      <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+        {concepts.map(c => {
+          const qCount = allQs.filter(q => q.concept === c.id).length;
+          return (
+            <button
+              key={c.id}
+              onClick={() => onPick(c.id)}
+              disabled={qCount === 0}
+              className={`concept-card ${qCount === 0 ? "opacity-50 cursor-not-allowed" : ""}`}
+            >
+              <div className="text-3xl mb-2">{c.icon}</div>
+              <h3 className="font-semibold text-neutral-100 text-base mb-1">{c.name}</h3>
+              <p className="text-xs text-neutral-400 leading-relaxed">{c.desc}</p>
+              <div className="mt-3 flex items-center justify-between text-xs font-mono text-neutral-500">
+                <span>{qCount} questions</span>
+                <ChevronRight className="w-4 h-4 group-hover:text-yellow-400 transition-colors" />
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+// ============================================================
+// TYPESCRIPT LEARN PLAYGROUND (cheatsheet)
+// ============================================================
+const TS_LEARN_MODULES = [
+  {
+    title: "Basic Types",
+    desc: "The foundation of TS — primitive annotations.",
+    code: `// Primitive types
+let name: string = "Alice";
+let age: number = 30;
+let isActive: boolean = true;
+let nothing: null = null;
+let notDefined: undefined = undefined;
+
+// Arrays
+let nums: number[] = [1, 2, 3];
+let names: Array<string> = ["a", "b"];
+
+// Tuple - fixed length/types
+let point: [number, number] = [10, 20];
+
+// any - escape hatch (avoid!)
+let anything: any = "or 42 or true";
+
+// unknown - safe any
+let val: unknown = fetch("/");
+// Must narrow before use:
+if (typeof val === "string") {
+  val.toUpperCase();
+}
+
+// never - impossible value
+function fail(msg: string): never {
+  throw new Error(msg);
+}`
+  },
+  {
+    title: "Interfaces & Types",
+    desc: "Two ways to define object shapes.",
+    code: `// Interface — extendable, mergeable
+interface User {
+  id: number;
+  name: string;
+  email?: string; // optional
+  readonly createdAt: Date; // can't reassign
+}
+
+// Extending
+interface Admin extends User {
+  role: "admin" | "superadmin";
+}
+
+// Type alias — flexible, can alias anything
+type ID = string | number;
+type Point = { x: number; y: number };
+
+// Intersection (combine)
+type AdminUser = User & { role: string };
+
+// Declaration merging (interface only!)
+interface User { lastLogin?: Date; }
+// Now User has lastLogin too`
+  },
+  {
+    title: "Generics",
+    desc: "Reusable, type-safe abstractions.",
+    code: `// Generic function
+function identity<T>(value: T): T {
+  return value;
+}
+const s = identity("hi");     // T = string
+const n = identity(42);       // T = number
+
+// Generic with constraint
+function getLength<T extends { length: number }>(x: T) {
+  return x.length;
+}
+getLength("hello");  // ok (strings have length)
+getLength([1,2,3]);  // ok
+// getLength(42);    // ERROR
+
+// Default type parameter
+function createArray<T = string>(len: number, val: T): T[] {
+  return Array(len).fill(val);
+}
+
+// Generic class
+class Box<T> {
+  constructor(public value: T) {}
+  get() { return this.value; }
+}
+const b = new Box<number>(10);`
+  },
+  {
+    title: "Utility Types",
+    desc: "Built-in type transformers — use these constantly.",
+    code: `interface User {
+  id: number;
+  name: string;
+  email: string;
+  age: number;
+}
+
+// Partial — all optional
+type UserDraft = Partial<User>;
+// { id?: number; name?: string; ... }
+
+// Required — all required (opposite of Partial)
+type StrictUser = Required<UserDraft>;
+
+// Readonly — freeze
+type FrozenUser = Readonly<User>;
+
+// Pick — select keys
+type UserLogin = Pick<User, "email">;
+// { email: string }
+
+// Omit — exclude keys
+type PublicUser = Omit<User, "email">;
+
+// Record — key-value map
+type UsersByRole = Record<"admin" | "user", User[]>;
+
+// ReturnType — extract function return type
+function getUser() { return { id: 1, name: "A" }; }
+type U = ReturnType<typeof getUser>;
+
+// Parameters — extract args tuple
+type P = Parameters<typeof fetch>;
+
+// Awaited — unwrap Promise
+type R = Awaited<Promise<string>>; // string`
+  },
+  {
+    title: "Advanced: Mapped & Conditional",
+    desc: "Build custom type utilities.",
+    code: `// Mapped type — iterate over keys
+type Nullable<T> = {
+  [K in keyof T]: T[K] | null;
+};
+
+// Make all keys optional (like Partial)
+type MyPartial<T> = {
+  [K in keyof T]?: T[K];
+};
+
+// Conditional type — type-level ternary
+type IsString<T> = T extends string ? true : false;
+type A = IsString<"hi">;   // true
+type B = IsString<42>;      // false
+
+// infer — extract a type
+type ElementType<T> = T extends Array<infer E> ? E : T;
+type X = ElementType<string[]>;  // string
+type Y = ElementType<number>;    // number
+
+// Template literal types (powerful!)
+type Greeting = \`Hello, \${string}!\`;
+type EventName<T extends string> = \`on\${Capitalize<T>}\`;
+type Click = EventName<"click">;  // "onClick"`
+  },
+  {
+    title: "Type Guards & Narrowing",
+    desc: "Teach TS to narrow a union.",
+    code: `// typeof guard
+function format(val: string | number) {
+  if (typeof val === "string") {
+    return val.toUpperCase();  // val: string
+  }
+  return val.toFixed(2);       // val: number
+}
+
+// instanceof guard
+class Dog { bark() {} }
+class Cat { meow() {} }
+function pet(a: Dog | Cat) {
+  if (a instanceof Dog) a.bark();
+  else a.meow();
+}
+
+// 'in' operator
+type Fish = { swim: () => void };
+type Bird = { fly: () => void };
+function move(animal: Fish | Bird) {
+  if ("swim" in animal) animal.swim();
+  else animal.fly();
+}
+
+// User-defined type guard
+function isString(x: unknown): x is string {
+  return typeof x === "string";
+}
+// Usage narrows types cleanly:
+function len(x: unknown) {
+  if (isString(x)) return x.length; // x: string
+  return 0;
+}
+
+// Discriminated union
+type Shape =
+  | { kind: "circle"; radius: number }
+  | { kind: "square"; side: number };
+
+function area(s: Shape) {
+  switch (s.kind) {
+    case "circle": return Math.PI * s.radius ** 2;
+    case "square": return s.side ** 2;
+  }
+}`
+  },
+  {
+    title: "keyof, typeof & Indexed Access",
+    desc: "Powerful type operators for meta-programming.",
+    code: `interface User {
+  id: number;
+  name: string;
+  email: string;
+}
+
+// keyof — union of keys
+type UserKeys = keyof User;  // "id" | "name" | "email"
+
+// typeof (in type context) — extract type from value
+const config = { host: "localhost", port: 3000 };
+type Config = typeof config;
+// { host: string; port: number }
+
+// Combined: keyof typeof
+type ConfigKeys = keyof typeof config;  // "host" | "port"
+
+// Indexed access
+type UserId = User["id"];          // number
+type UserField = User[keyof User]; // number | string
+
+// Generic property getter
+function getProp<T, K extends keyof T>(obj: T, key: K): T[K] {
+  return obj[key];
+}
+const user = { id: 1, name: "A" };
+const n = getProp(user, "id");      // number
+const s = getProp(user, "name");    // string
+// getProp(user, "bad");             // ERROR`
+  }
+];
+
+const TSLearnMode = ({ onBack }) => {
+  const [idx, setIdx] = useState(0);
+  const mod = TS_LEARN_MODULES[idx];
+
+  return (
+    <div className="max-w-4xl mx-auto px-4 py-6">
+      <button onClick={onBack} className="flex items-center gap-2 text-neutral-400 hover:text-yellow-400 mb-4 text-sm transition-colors">
+        <ChevronLeft className="w-4 h-4" /> Home
+      </button>
+
+      <div className="mb-6">
+        <div className="text-xs text-neutral-500 font-mono uppercase tracking-wider">TypeScript · Learn</div>
+        <h2 className="text-2xl md:text-4xl font-bold text-neutral-100">The TypeScript Playbook</h2>
+        <p className="text-neutral-400 mt-2">Curated cheatsheets covering everything you need for interviews — from basics to advanced type magic.</p>
+      </div>
+
+      <div className="flex overflow-x-auto gap-2 pb-2 mb-6 -mx-4 px-4 snap-x">
+        {TS_LEARN_MODULES.map((m, i) => (
+          <button
+            key={i}
+            onClick={() => setIdx(i)}
+            className={`flex-shrink-0 snap-start px-3 py-2 rounded-lg text-xs font-mono whitespace-nowrap transition-all ${
+              idx === i
+                ? "bg-sky-400 text-black font-semibold"
+                : "bg-neutral-800 text-neutral-400 hover:bg-neutral-700 hover:text-neutral-200"
+            }`}
+          >
+            {String(i + 1).padStart(2, '0')} · {m.title}
+          </button>
+        ))}
+      </div>
+
+      <div className="card">
+        <h3 className="text-xl md:text-2xl font-bold text-neutral-100 mb-1">{mod.title}</h3>
+        <p className="text-neutral-400 mb-4 text-sm">{mod.desc}</p>
+        <CodeBlock code={mod.code} />
+      </div>
+
+      <div className="flex justify-between mt-6 gap-2">
+        <button
+          onClick={() => setIdx(Math.max(0, idx - 1))}
+          disabled={idx === 0}
+          className="btn-ghost"
+        >
+          <ChevronLeft className="w-4 h-4" /> Prev
+        </button>
+        <span className="text-sm text-neutral-500 font-mono self-center">{idx + 1} / {TS_LEARN_MODULES.length}</span>
+        <button
+          onClick={() => setIdx(Math.min(TS_LEARN_MODULES.length - 1, idx + 1))}
+          disabled={idx === TS_LEARN_MODULES.length - 1}
+          className="btn-primary"
+        >
+          Next <ChevronRight className="w-4 h-4" />
+        </button>
+      </div>
+    </div>
+  );
+};
+
+// ============================================================
+// HOME PAGE
+// ============================================================
+const HomePage = ({ onNav }) => {
+  const jsTotal = JS_QUESTIONS.length;
+  const tsTotal = TS_QUESTIONS.length;
+  const mcTotal = MACHINE_CODING.length;
+
+  return (
+    <div className="max-w-6xl mx-auto px-4 py-6 md:py-10">
+      {/* Hero */}
+      <div className="mb-8 md:mb-12">
+        <div className="flex items-center gap-2 text-neutral-500 font-mono text-xs mb-3">
+          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+          <span>SESSION_ACTIVE · TUE 04·21</span>
+        </div>
+        <h1 className="text-4xl md:text-7xl font-bold text-neutral-100 leading-[0.95] tracking-tight">
+          The <span className="text-yellow-400">JS</span> &<br/>
+          <span className="text-sky-400">TS</span> interview,<br/>
+          cracked.
+        </h1>
+        <p className="text-neutral-400 mt-5 text-base md:text-lg max-w-xl leading-relaxed">
+          One-shot prep. Concept drills, cross-concept interview simulator, and the machine coding problems that ship interview loops.
+        </p>
+
+        <div className="flex flex-wrap gap-2 mt-6">
+          <button onClick={() => onNav("interview")} className="btn-primary-lg">
+            <Shuffle className="w-5 h-5" /> Start Interview
+          </button>
+          <button onClick={() => onNav("mc")} className="btn-ghost-lg">
+            <Wrench className="w-5 h-5" /> Machine Coding
+          </button>
+        </div>
+      </div>
+
+      {/* Stats strip */}
+      <div className="grid grid-cols-3 gap-2 md:gap-4 mb-8 md:mb-12">
+        <div className="stat-block">
+          <div className="text-2xl md:text-4xl font-bold text-yellow-400">{jsTotal}</div>
+          <div className="text-[10px] md:text-xs text-neutral-500 uppercase tracking-wider mt-1 font-mono">JS Questions</div>
+        </div>
+        <div className="stat-block">
+          <div className="text-2xl md:text-4xl font-bold text-sky-400">{tsTotal}</div>
+          <div className="text-[10px] md:text-xs text-neutral-500 uppercase tracking-wider mt-1 font-mono">TS Questions</div>
+        </div>
+        <div className="stat-block">
+          <div className="text-2xl md:text-4xl font-bold text-fuchsia-400">{mcTotal}</div>
+          <div className="text-[10px] md:text-xs text-neutral-500 uppercase tracking-wider mt-1 font-mono">Coding Problems</div>
+        </div>
+      </div>
+
+      {/* Modes grid */}
+      <div className="mb-6">
+        <div className="text-xs text-neutral-500 font-mono uppercase tracking-wider mb-3">// Modes</div>
+      </div>
+
+      <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+        <button onClick={() => onNav("js")} className="mode-card mode-js group">
+          <div className="mode-icon bg-yellow-400 text-black">
+            <Code2 className="w-5 h-5" />
+          </div>
+          <h3 className="mode-title">JavaScript<br/>Concepts</h3>
+          <p className="mode-desc">{JS_CONCEPTS.length} concepts · {jsTotal} questions. Drill closures, event loop, prototypes, the whole playbook.</p>
+          <div className="mode-arrow">→</div>
+        </button>
+
+        <button onClick={() => onNav("ts")} className="mode-card mode-ts group">
+          <div className="mode-icon bg-sky-400 text-black">
+            <FileCode className="w-5 h-5" />
+          </div>
+          <h3 className="mode-title">TypeScript<br/>Concepts</h3>
+          <p className="mode-desc">{TS_CONCEPTS.length} concepts · {tsTotal} questions. Generics, utility types, conditional types, the works.</p>
+          <div className="mode-arrow">→</div>
+        </button>
+
+        <button onClick={() => onNav("ts-learn")} className="mode-card mode-learn group">
+          <div className="mode-icon bg-fuchsia-400 text-black">
+            <BookOpen className="w-5 h-5" />
+          </div>
+          <h3 className="mode-title">TS Playbook<br/>(Learn)</h3>
+          <p className="mode-desc">Cheatsheet modules. Types, generics, mapped, conditional, infer — scroll-and-learn format.</p>
+          <div className="mode-arrow">→</div>
+        </button>
+
+        <button onClick={() => onNav("interview")} className="mode-card mode-iv group">
+          <div className="mode-icon bg-emerald-400 text-black">
+            <Shuffle className="w-5 h-5" />
+          </div>
+          <h3 className="mode-title">Interview<br/>Simulator</h3>
+          <p className="mode-desc">Shuffled, timed, cross-concept. Picks from JS, TS, or both. Your dress rehearsal.</p>
+          <div className="mode-arrow">→</div>
+        </button>
+
+        <button onClick={() => onNav("mc")} className="mode-card mode-mc group">
+          <div className="mode-icon bg-rose-400 text-black">
+            <Wrench className="w-5 h-5" />
+          </div>
+          <h3 className="mode-title">Machine<br/>Coding</h3>
+          <p className="mode-desc">{mcTotal} classic problems. Flatten, debounce, curry, EventEmitter — implement and check.</p>
+          <div className="mode-arrow">→</div>
+        </button>
+
+        <div className="mode-card mode-tip cursor-default">
+          <div className="mode-icon bg-neutral-200 text-black">
+            <Zap className="w-5 h-5" />
+          </div>
+          <h3 className="mode-title">Pro Tip</h3>
+          <p className="mode-desc">Drill concepts first → run interview mode until you hit 80%+ → finish with machine coding. That's the winning routine.</p>
+        </div>
+      </div>
+
+      <footer className="mt-16 text-center text-xs text-neutral-600 font-mono border-t border-neutral-900 pt-6">
+        BUILT FOR YOUR NEXT LOOP · NO ACCOUNT · NO TRACKING · JUST PRACTICE
+      </footer>
+    </div>
+  );
+};
+
+// ============================================================
+// MAIN APP
+// ============================================================
+export default function App() {
+  const [view, setView] = useState("home");
+  const [subView, setSubView] = useState(null);
+
+  const nav = (v) => {
+    setView(v);
+    setSubView(null);
+    window.scrollTo(0, 0);
+  };
+
+  let content;
+  if (view === "home") {
+    content = <HomePage onNav={nav} />;
+  } else if (view === "js") {
+    if (subView) {
+      content = <PracticeMode lang="js" conceptId={subView} onBack={() => setSubView(null)} />;
+    } else {
+      content = <ConceptList lang="js" onPick={setSubView} onBack={() => nav("home")} />;
+    }
+  } else if (view === "ts") {
+    if (subView) {
+      content = <PracticeMode lang="ts" conceptId={subView} onBack={() => setSubView(null)} />;
+    } else {
+      content = <ConceptList lang="ts" onPick={setSubView} onBack={() => nav("home")} />;
+    }
+  } else if (view === "ts-learn") {
+    content = <TSLearnMode onBack={() => nav("home")} />;
+  } else if (view === "interview") {
+    content = <InterviewMode onBack={() => nav("home")} />;
+  } else if (view === "mc") {
+    content = <MachineCodingMode onBack={() => nav("home")} />;
+  }
+
+  return (
+    <div className="app-root">
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+
+        .app-root {
+          font-family: 'Bricolage Grotesque', system-ui, -apple-system, sans-serif;
+          background: #0a0a0a;
+          color: #e5e5e5;
+          min-height: 100vh;
+          background-image:
+            radial-gradient(ellipse 80% 50% at 50% -20%, rgba(250, 204, 21, 0.08), transparent),
+            radial-gradient(ellipse 60% 50% at 100% 100%, rgba(56, 189, 248, 0.05), transparent);
+          background-attachment: fixed;
+        }
+        .app-root * { font-family: inherit; }
+        .font-mono, pre, code { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important; }
+
+        /* Header */
+        .site-header {
+          position: sticky; top: 0; z-index: 40;
+          backdrop-filter: blur(12px);
+          background: rgba(10, 10, 10, 0.72);
+          border-bottom: 1px solid rgba(255,255,255,0.06);
+        }
+
+        /* Cards */
+        .card {
+          background: linear-gradient(180deg, #141414 0%, #0f0f0f 100%);
+          border: 1px solid rgba(255,255,255,0.07);
+          border-radius: 16px;
+          padding: 20px;
+        }
+        @media (min-width: 768px) { .card { padding: 28px; } }
+
+        /* Code blocks */
+        .code-block {
+          background: #050505;
+          border: 1px solid rgba(250, 204, 21, 0.15);
+          border-radius: 10px;
+          padding: 16px;
+          overflow-x: auto;
+          font-size: 13px;
+          line-height: 1.6;
+          color: #d4d4d4;
+          white-space: pre;
+        }
+        @media (min-width: 768px) { .code-block { font-size: 14px; padding: 18px 20px; } }
+        .code-block .tk-kw { color: #facc15; font-weight: 600; }
+        .code-block .tk-st { color: #86efac; }
+        .code-block .tk-nm { color: #fca5a5; }
+        .code-block .tk-cm { color: #737373; font-style: italic; }
+        .code-block .tk-fn { color: #7dd3fc; }
+
+        /* Option buttons */
+        .option-btn {
+          display: flex; align-items: center; gap: 12px;
+          width: 100%;
+          padding: 12px 14px;
+          background: rgba(255,255,255,0.02);
+          border: 1px solid rgba(255,255,255,0.08);
+          border-radius: 10px;
+          text-align: left;
+          color: #e5e5e5;
+          font-size: 14px;
+          transition: all 0.15s ease;
+          cursor: pointer;
+        }
+        .option-btn:not(:disabled):hover {
+          border-color: rgba(250, 204, 21, 0.4);
+          background: rgba(250, 204, 21, 0.04);
+          transform: translateX(2px);
+        }
+        .option-btn:disabled { cursor: default; }
+        .option-idx {
+          flex-shrink: 0;
+          width: 28px; height: 28px;
+          border-radius: 8px;
+          background: rgba(255,255,255,0.06);
+          display: flex; align-items: center; justify-content: center;
+          font-family: 'JetBrains Mono', monospace;
+          font-weight: 600;
+          font-size: 12px;
+          color: #a3a3a3;
+        }
+        .option-text { flex: 1; line-height: 1.5; }
+        .option-correct {
+          border-color: rgba(52, 211, 153, 0.6) !important;
+          background: rgba(52, 211, 153, 0.08) !important;
+        }
+        .option-correct .option-idx { background: rgba(52, 211, 153, 0.2); color: #34d399; }
+        .option-wrong {
+          border-color: rgba(244, 63, 94, 0.5) !important;
+          background: rgba(244, 63, 94, 0.08) !important;
+        }
+        .option-wrong .option-idx { background: rgba(244, 63, 94, 0.2); color: #fb7185; }
+        .option-selected { border-color: rgba(250, 204, 21, 0.4); background: rgba(250, 204, 21, 0.04); }
+
+        /* Buttons */
+        .btn-primary {
+          display: inline-flex; align-items: center; gap: 8px;
+          padding: 10px 16px;
+          background: #facc15;
+          color: #000;
+          font-weight: 600;
+          border-radius: 10px;
+          font-size: 14px;
+          border: 1px solid #facc15;
+          transition: all 0.15s;
+          cursor: pointer;
+        }
+        .btn-primary:not(:disabled):hover { background: #fde047; transform: translateY(-1px); box-shadow: 0 8px 24px -8px rgba(250, 204, 21, 0.4); }
+        .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        .btn-primary-lg {
+          display: inline-flex; align-items: center; gap: 10px;
+          padding: 14px 22px;
+          background: #facc15; color: #000; font-weight: 700;
+          border-radius: 12px; font-size: 16px;
+          transition: all 0.15s; cursor: pointer;
+          border: 1px solid #facc15;
+        }
+        .btn-primary-lg:hover { background: #fde047; transform: translateY(-2px); box-shadow: 0 12px 32px -8px rgba(250, 204, 21, 0.5); }
+
+        .btn-ghost {
+          display: inline-flex; align-items: center; gap: 8px;
+          padding: 10px 16px;
+          background: transparent;
+          color: #e5e5e5;
+          border: 1px solid rgba(255,255,255,0.12);
+          border-radius: 10px;
+          font-size: 14px;
+          transition: all 0.15s;
+          cursor: pointer;
+        }
+        .btn-ghost:not(:disabled):hover { border-color: rgba(250, 204, 21, 0.4); color: #facc15; }
+        .btn-ghost:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        .btn-ghost-lg {
+          display: inline-flex; align-items: center; gap: 10px;
+          padding: 14px 22px; font-size: 16px;
+          background: transparent; color: #e5e5e5;
+          border: 1px solid rgba(255,255,255,0.15); border-radius: 12px;
+          transition: all 0.15s; cursor: pointer;
+        }
+        .btn-ghost-lg:hover { border-color: rgba(250, 204, 21, 0.5); color: #facc15; transform: translateY(-2px); }
+
+        /* Progress */
+        .progress-track { height: 4px; background: rgba(255,255,255,0.06); border-radius: 2px; overflow: hidden; }
+        .progress-fill { height: 100%; background: linear-gradient(90deg, #facc15, #f59e0b); transition: width 0.3s ease; border-radius: 2px; }
+
+        /* Segmented */
+        .segmented-btn {
+          padding: 10px;
+          background: rgba(255,255,255,0.03);
+          border: 1px solid rgba(255,255,255,0.08);
+          border-radius: 8px;
+          color: #a3a3a3;
+          font-size: 13px;
+          font-weight: 500;
+          cursor: pointer;
+          transition: all 0.15s;
+        }
+        .segmented-btn:hover { color: #fff; border-color: rgba(250, 204, 21, 0.3); }
+        .segmented-btn.active {
+          background: #facc15;
+          color: #000;
+          border-color: #facc15;
+          font-weight: 600;
+        }
+
+        /* Range */
+        .range-input {
+          width: 100%;
+          -webkit-appearance: none;
+          height: 4px;
+          background: rgba(255,255,255,0.1);
+          border-radius: 2px;
+          outline: none;
+        }
+        .range-input::-webkit-slider-thumb {
+          -webkit-appearance: none;
+          width: 18px; height: 18px;
+          background: #facc15;
+          border-radius: 50%;
+          cursor: pointer;
+          border: 3px solid #000;
+          box-shadow: 0 0 0 1px #facc15;
+        }
+        .range-input::-moz-range-thumb {
+          width: 18px; height: 18px;
+          background: #facc15;
+          border-radius: 50%;
+          cursor: pointer;
+          border: 3px solid #000;
+        }
+
+        /* Stat block */
+        .stat-block {
+          background: rgba(255,255,255,0.02);
+          border: 1px solid rgba(255,255,255,0.06);
+          border-radius: 14px;
+          padding: 16px 20px;
+        }
+        @media (min-width: 768px) { .stat-block { padding: 24px; } }
+        .stat-tile {
+          background: rgba(255,255,255,0.02);
+          border: 1px solid rgba(255,255,255,0.06);
+          border-radius: 12px;
+          padding: 18px 10px;
+        }
+
+        /* Concept cards */
+        .concept-card {
+          text-align: left;
+          background: linear-gradient(180deg, #141414 0%, #0f0f0f 100%);
+          border: 1px solid rgba(255,255,255,0.07);
+          border-radius: 14px;
+          padding: 20px;
+          transition: all 0.2s ease;
+          cursor: pointer;
+          position: relative;
+          overflow: hidden;
+        }
+        .concept-card:not(:disabled):hover {
+          border-color: rgba(250, 204, 21, 0.4);
+          transform: translateY(-2px);
+          box-shadow: 0 12px 32px -12px rgba(250, 204, 21, 0.2);
+        }
+        .concept-card::before {
+          content: '';
+          position: absolute; inset: 0;
+          background: linear-gradient(135deg, transparent, rgba(250, 204, 21, 0.05));
+          opacity: 0;
+          transition: opacity 0.2s;
+          pointer-events: none;
+        }
+        .concept-card:not(:disabled):hover::before { opacity: 1; }
+
+        /* MC cards */
+        .mc-card {
+          text-align: left;
+          background: linear-gradient(180deg, #141414 0%, #0f0f0f 100%);
+          border: 1px solid rgba(255,255,255,0.07);
+          border-radius: 12px;
+          padding: 18px;
+          transition: all 0.2s;
+          cursor: pointer;
+          display: flex; flex-direction: column;
+        }
+        .mc-card:hover {
+          border-color: rgba(250, 204, 21, 0.4);
+          transform: translateY(-2px);
+        }
+
+        /* Mode cards */
+        .mode-card {
+          position: relative;
+          text-align: left;
+          background: linear-gradient(160deg, #141414 0%, #0a0a0a 100%);
+          border: 1px solid rgba(255,255,255,0.08);
+          border-radius: 18px;
+          padding: 24px;
+          transition: all 0.25s;
+          cursor: pointer;
+          overflow: hidden;
+          min-height: 220px;
+          display: flex; flex-direction: column;
+        }
+        .mode-card:not(.mode-tip):hover {
+          transform: translateY(-4px);
+          border-color: rgba(250, 204, 21, 0.3);
+          box-shadow: 0 20px 40px -20px rgba(0,0,0,0.6);
+        }
+        .mode-icon {
+          width: 44px; height: 44px;
+          border-radius: 12px;
+          display: flex; align-items: center; justify-content: center;
+          margin-bottom: 16px;
+        }
+        .mode-title {
+          font-size: 20px;
+          font-weight: 700;
+          color: #fff;
+          margin-bottom: 8px;
+          line-height: 1.15;
+        }
+        .mode-desc {
+          font-size: 13px;
+          color: #a3a3a3;
+          line-height: 1.55;
+          flex: 1;
+        }
+        .mode-arrow {
+          position: absolute;
+          top: 24px; right: 24px;
+          font-size: 20px;
+          color: #525252;
+          transition: all 0.25s;
+        }
+        .mode-card:hover .mode-arrow { color: #facc15; transform: translateX(4px); }
+        .mode-js:hover { border-color: rgba(250, 204, 21, 0.4); }
+        .mode-ts:hover { border-color: rgba(56, 189, 248, 0.4); }
+        .mode-iv:hover { border-color: rgba(52, 211, 153, 0.4); }
+        .mode-mc:hover { border-color: rgba(244, 63, 94, 0.4); }
+        .mode-learn:hover { border-color: rgba(232, 121, 249, 0.4); }
+
+        /* Review items */
+        .review-item {
+          padding: 14px;
+          border-radius: 10px;
+          border: 1px solid rgba(255,255,255,0.06);
+          background: rgba(255,255,255,0.02);
+        }
+        .review-correct { border-color: rgba(52, 211, 153, 0.25); background: rgba(52, 211, 153, 0.04); }
+        .review-wrong { border-color: rgba(244, 63, 94, 0.25); background: rgba(244, 63, 94, 0.04); }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.2); }
+      `}</style>
+
+      {/* Top bar */}
+      <header className="site-header">
+        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+          <button onClick={() => nav("home")} className="flex items-center gap-2 group">
+            <div className="w-8 h-8 rounded-lg bg-yellow-400 flex items-center justify-center">
+              <Terminal className="w-4 h-4 text-black" />
+            </div>
+            <div className="text-left">
+              <div className="text-sm font-bold text-neutral-100 leading-none">interview.sh</div>
+              <div className="text-[10px] text-neutral-500 font-mono leading-none mt-0.5">JS · TS · Prep</div>
+            </div>
+          </button>
+
+          <nav className="flex items-center gap-1 md:gap-2 text-sm">
+            <button onClick={() => nav("js")} className={`nav-btn ${view === "js" ? "active" : ""}`}>JS</button>
+            <button onClick={() => nav("ts")} className={`nav-btn ${view === "ts" ? "active" : ""}`}>TS</button>
+            <button onClick={() => nav("ts-learn")} className={`nav-btn ${view === "ts-learn" ? "active" : ""}`}>Learn</button>
+            <button onClick={() => nav("mc")} className={`nav-btn ${view === "mc" ? "active" : ""}`}>MC</button>
+            <button onClick={() => nav("interview")} className={`nav-btn interview ${view === "interview" ? "active" : ""}`}>
+              <Shuffle className="w-3.5 h-3.5 inline md:mr-1" />
+              <span className="hidden md:inline">Interview</span>
+            </button>
+          </nav>
+        </div>
+        <style>{`
+          .nav-btn {
+            padding: 6px 10px;
+            border-radius: 8px;
+            color: #a3a3a3;
+            font-weight: 500;
+            transition: all 0.15s;
+            font-size: 13px;
+            cursor: pointer;
+          }
+          @media (min-width: 768px) { .nav-btn { padding: 8px 14px; font-size: 14px; } }
+          .nav-btn:hover { color: #fff; background: rgba(255,255,255,0.04); }
+          .nav-btn.active { color: #facc15; background: rgba(250, 204, 21, 0.1); }
+          .nav-btn.interview {
+            background: rgba(52, 211, 153, 0.1);
+            color: #34d399;
+            border: 1px solid rgba(52, 211, 153, 0.2);
+            margin-left: 4px;
+          }
+          .nav-btn.interview:hover { background: rgba(52, 211, 153, 0.15); color: #6ee7b7; }
+        `}</style>
+      </header>
+
+      {content}
+    </div>
+  );
+}
